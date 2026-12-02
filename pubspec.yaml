@@ -33,6 +33,7 @@ dependencies:
     sdk: flutter
   firebase_core: ^4.12.1
   firebase_analytics: ^12.5.0
+  firebase_messaging: ^16.0.0
   firebase_storage: ^13.5.0
     
   carousel_slider: ^5.1.2
