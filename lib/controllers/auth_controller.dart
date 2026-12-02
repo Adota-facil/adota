@@ -148,7 +148,6 @@ class AuthController extends ChangeNotifier {
 
     _setCarregando(true);
     try {
-      await _usuarioRepository.deletar(uid);
       await _authRepository.excluirConta(senha: senha);
       _erro = null;
       notifyListeners();
