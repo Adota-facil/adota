@@ -107,10 +107,17 @@ class AnimalRepositoryImpl implements AnimalRepository {
   }
 
   @override
-  Future<void> marcarComoAdotado(String id, bool adotado) {
-    return _firestore.collection(_colecao).doc(id).update({
-      'adotado': adotado,
-      'atualizadoEm': FieldValue.serverTimestamp(),
+  Future<void> marcarComoAdotado(String id, bool adotado) async {
+    final ref = _firestore.collection(_colecao).doc(id);
+    await _firestore.runTransaction((transaction) async {
+      final doc = await transaction.get(ref);
+      if (!doc.exists) throw StateError('Animal não encontrado.');
+      if ((doc.data()?['adotado'] == true) == adotado) return;
+      transaction.update(ref, {
+        'adotado': adotado,
+        'adotadoEm': adotado ? FieldValue.serverTimestamp() : FieldValue.delete(),
+        'atualizadoEm': FieldValue.serverTimestamp(),
+      });
     });
   }
 
