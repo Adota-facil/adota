@@ -103,7 +103,7 @@ class AnimalRepositoryImpl implements AnimalRepository {
     await _firestore
         .collection(_colecao)
         .doc(animal.id)
-        .update(animal.toFirestore());
+        .update(animal.toFirestore()..remove('adotado')..remove('criadoEm'));
   }
 
   @override
