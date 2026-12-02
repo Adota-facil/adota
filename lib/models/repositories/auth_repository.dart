@@ -94,11 +94,21 @@ class AuthRepositoryImpl implements AuthRepository {
       throw FirebaseAuthException(code: 'operation-not-allowed');
     }
 
-    final credencial = EmailAuthProvider.credential(
-      email: email,
-      password: senha,
-    );
-    await usuario.reauthenticateWithCredential(credencial);
+    if (usuario.providerData.any((p) => p.providerId == 'password')) {
+      final credencial = EmailAuthProvider.credential(email: email, password: senha);
+      await usuario.reauthenticateWithCredential(credencial);
+    } else if (usuario.providerData.any((p) => p.providerId == 'google.com')) {
+      if (kIsWeb) {
+        await usuario.reauthenticateWithPopup(GoogleAuthProvider());
+      } else {
+        final google = GoogleSignIn.instance;
+        await google.initialize();
+        final conta = await google.authenticate();
+        await usuario.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: conta.authentication.idToken));
+      }
+    } else {
+      throw FirebaseAuthException(code: 'operation-not-allowed');
+    }
     await usuario.delete();
   }
 }
