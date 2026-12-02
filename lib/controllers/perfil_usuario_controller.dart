@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:adota_facil/controllers/auth_controller.dart';
-import 'package:adota_facil/models/repositories/usuario_repository.dart';
+import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
+import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/view/widgets/ajuste_foto_widget.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 class PerfilUsuarioController extends ChangeNotifier {
   final AuthController _authController;
-  final UsuarioRepository _usuarioRepository;
+  final EdicaoPerfilRepository _usuarioRepository;
 
   PerfilUsuarioController(this._authController, this._usuarioRepository);
 
@@ -39,18 +39,19 @@ class PerfilUsuarioController extends ChangeNotifier {
 
     _carregandoFoto = true;
     notifyListeners();
+    FotosEnviadas? fotos;
+    var persistido = false;
     try {
-      final atualizado = usuarioAtual.copyWith(
-        fotoUrl: '',
-        fotoBase64: base64Encode(bytesAjustados),
-      );
-      await _usuarioRepository.salvar(atualizado);
+      fotos = await ArmazenamentoFotosService().salvar(uid: usuarioId, pasta: 'usuarios/$usuarioId', fotos: [bytesAjustados]);
+      await _usuarioRepository.salvarFoto(usuarioId, fotos.urls.first);
+      persistido = true;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Foto de perfil atualizada!')),
         );
       }
     } catch (_) {
+      if (!persistido) await fotos?.limpar();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível salvar a foto.')),
