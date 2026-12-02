@@ -48,12 +48,13 @@ exports.api = onRequest({ region: 'southamerica-east1', cors: true, maxInstances
   if (filtro.inicio && filtro.fim && filtro.inicio > filtro.fim) return res.status(400).json({erro:'Período inválido'});
   try {
     const db = getFirestore();
-    const [a,u,s] = await Promise.all([
-      db.collection('animais').select('especie','adotado','criadoEm','adotadoEm','localizacao','statusSaude').get(),
-      db.collection('usuarios').select('tipo').get(),
+    const [a,u,s,arquivados] = await Promise.all([
+      db.collection('animais').select('especie','adotado','criadoEm','adotadoEm','localizacao','statusSaude','genero').get(),
+      db.collection('usuarios').select('tipo','tipoAnunciante').get(),
       db.collection('solicitacoesAdocao').select('status').get(),
+      db.collection('animaisArquivados').select('especie','adotado','criadoEm','adotadoEm','localizacao','statusSaude','genero','arquivadoEm').get(),
     ]);
-    return res.json(calcular(a.docs.map(d=>d.data()),u.docs.map(d=>d.data()),s.docs.map(d=>d.data()),filtro));
+    return res.json(calcular([...a.docs,...arquivados.docs].map(d=>d.data()),u.docs.map(d=>d.data()),s.docs.map(d=>d.data()),filtro));
   } catch (erro) {
     console.error('Falha ao calcular indicadores', erro.code || 'unknown');
     return res.status(500).json({erro:'Não foi possível consultar indicadores'});
