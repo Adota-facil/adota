@@ -1,6 +1,7 @@
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/controllers/perfil_usuario_controller.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
+import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/view/pages/login_view.dart';
 import 'package:adota_facil/view/pages/editar_perfil_view.dart';
@@ -28,7 +29,7 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
     _usuarioRepository = UsuarioRepositoryImpl();
     _controller = PerfilUsuarioController(
       context.read<AuthController>(),
-      _usuarioRepository,
+      EdicaoPerfilRepository(),
     );
   }
 
