@@ -280,7 +280,8 @@ class _ConfigViewState extends State<ConfigView> {
 
   Future<void> _confirmarExclusao(BuildContext context) async {
     final senhaController = TextEditingController();
-    final senha = await showDialog<String>(
+    final contaComSenha = FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'password') ?? true;
+    final senha = !contaComSenha ? '' : await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Excluir conta'),
@@ -357,7 +358,7 @@ class _ConfigViewState extends State<ConfigView> {
       SnackBar(
         content: Text(
           sucesso
-              ? 'Conta excluída.'
+              ? 'Conta excluída. A limpeza dos dados será processada pelo servidor.'
               : (authController.erro ?? 'Não foi possível excluir a conta.'),
         ),
       ),
