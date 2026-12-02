@@ -216,7 +216,7 @@ class HomePageView extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.auto_awesome, size: 20),
-                label: const Text("Curiosidades"),
+                label: const Text("Adoção responsável"),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4998E5),
                   foregroundColor: Colors.white,
