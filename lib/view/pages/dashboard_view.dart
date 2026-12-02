@@ -93,9 +93,9 @@ class _DashboardViewState extends State<DashboardView> {
                 const SizedBox(height: 16),
                 const Text('Animais no período de cadastro', style: TextStyle(fontWeight: FontWeight.bold)),
                 for (final item in <String,String>{
-                  'totalAnimais':'Cadastrados', 'adotados':'Adotados', 'disponiveis':'Disponíveis',
+                  'totalAnimais':'Cadastrados (histórico)', 'adotados':'Adotados', 'disponiveis':'Disponíveis', 'arquivados':'Arquivados sem adoção',
                   'caes':'Cães', 'gatos':'Gatos', 'outros':'Outros', 'taxaAdocao':'Taxa de adoção (%)',
-                  'vacinados':'Vacinados', 'castrados':'Castrados', 'aguardando90Dias':'Aguardando há 90 dias',
+                  'vacinados':'Vacinados', 'castrados':'Castrados', 'machos':'Machos', 'femeas':'Fêmeas', 'aguardando90Dias':'Aguardando há 90 dias',
                   'tempoMedioDias':'Tempo médio até adoção (dias)', 'adocoesSemData':'Adoções sem data registrada'
                 }.entries) _indicador(item.value, dados[item.key]),
                 const Text('Distribuição por espécie', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -114,6 +114,7 @@ class _DashboardViewState extends State<DashboardView> {
                 const Text('Indicadores globais (sem filtros)', style: TextStyle(fontWeight: FontWeight.bold)),
                 _indicador('Usuários', dados['usuarios']),
                 _indicador('Anunciantes', dados['anunciantes']),
+                _indicador('ONGs', dados['ongs']),
                 _indicador('Solicitações', dados['solicitacoes']),
                 _indicador('Solicitações pendentes', dados['solicitacoesPendentes']),
               ],
