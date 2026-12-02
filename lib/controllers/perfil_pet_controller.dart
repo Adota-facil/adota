@@ -32,10 +32,9 @@ class PerfilPetController extends ChangeNotifier {
                 dados['nomeCompleto'] ??
                 'Protetor Independente';
           }
-          fotoAnunciante = dados['fotoUrl'] ?? dados['fotoBase64'];
+          fotoAnunciante = dados['fotoUrl'];
         }
 
-        await _recalcularMediaAvaliacoes(pet.anuncianteId);
       } catch (e) {
         if (nomeAnunciante.isEmpty) {
           nomeAnunciante = 'Protetor Independente';
@@ -47,6 +46,7 @@ class PerfilPetController extends ChangeNotifier {
       }
     }
 
+    if (pet.anuncianteId.isNotEmpty) await _recalcularMediaAvaliacoes(pet.anuncianteId);
     carregandoAnunciante = false;
     notifyListeners();
   }
