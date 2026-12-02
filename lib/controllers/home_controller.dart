@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/controllers/home_controller_interfaces.dart';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
@@ -90,6 +92,43 @@ class HomeController extends ChangeNotifier
     } catch (e) {
       _erro = _erroCadastrarAnimal;
       notifyListeners();
+      return false;
+    } finally {
+      _salvando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> salvarComFotos(PetModel animal, List<Uint8List> fotos, {bool atualizar = false}) async {
+    if (_salvando) return false;
+    _salvando = true;
+    notifyListeners();
+    FotosEnviadas? enviadas;
+    var persistido = false;
+    try {
+      final id = animal.id.isNotEmpty ? animal.id : _repository.gerarNovoId();
+      var pet = animal.copyWith(id: id);
+      if (fotos.isNotEmpty) {
+        enviadas = await ArmazenamentoFotosService().salvar(uid: animal.anuncianteId, pasta: 'pets/${animal.anuncianteId}/$id', fotos: fotos);
+        pet = pet.copyWith(fotoUrl: enviadas.urls.first, fotos: enviadas.urls, fotoBase64: '', fotosBase64: []);
+      } else if (!atualizar) {
+        throw ArgumentError('Adicione uma foto.');
+      }
+      if (atualizar) {
+        await _repository.atualizarAnimal(pet);
+      } else {
+        await _repository.cadastrarAnimal(pet);
+      }
+      persistido = true;
+      await carregarAnimais();
+      if (!atualizar) {
+        try { await _analytics.logPetCadastrado(especie: pet.especie); } catch (_) {}
+      }
+      _erro = null;
+      return true;
+    } catch (_) {
+      if (!persistido) await enviadas?.limpar();
+      _erro = atualizar ? 'Não foi possível atualizar o animal.' : _erroCadastrarAnimal;
       return false;
     } finally {
       _salvando = false;
