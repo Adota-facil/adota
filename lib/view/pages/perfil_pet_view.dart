@@ -5,6 +5,7 @@ import 'package:adota_facil/view/pages/editar_pet_view.dart';
 import 'package:adota_facil/view/widgets/appBar_Widget.dart';
 import 'package:adota_facil/view/widgets/card_anunciante_widget.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
+import 'package:adota_facil/view/widgets/denuncia_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -285,6 +286,17 @@ class PerfilPetView extends StatelessWidget {
                   );
                 },
               ),
+              if (!eDonoDoPet && usuarioAtualId != null)
+                TextButton.icon(
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const Text('Denunciar anúncio'),
+                  onPressed: () async {
+                    final enviado = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => DenunciaDialog(animalId: pet.id));
+                    if (context.mounted && enviado == true) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Denúncia enviada para análise.')));
+                    }
+                  },
+                ),
             ],
           ),
         ),
