@@ -3,6 +3,7 @@ import 'package:adota_facil/controllers/perfil_usuario_controller.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/view/pages/login_view.dart';
+import 'package:adota_facil/view/pages/editar_perfil_view.dart';
 import 'package:adota_facil/view/pages/meus_anuncios_view.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:flutter/material.dart';
@@ -320,6 +321,16 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
               ],
             ),
             const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF9737)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EditarPerfilView(usuario: usuario))),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Editar perfil'),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (usuario.ehAnunciante) ...[
               SizedBox(
                 width: double.infinity,
