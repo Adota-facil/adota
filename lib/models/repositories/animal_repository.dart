@@ -18,12 +18,35 @@ abstract class AnimalWriter {
 
 abstract class AnimalRepository implements AnimalReader, AnimalWriter {}
 
-class AnimalRepositoryImpl implements AnimalRepository {
+class PaginaAnimais {
+  final List<PetModel> animais;
+  final Object? cursor;
+  final bool temMais;
+  const PaginaAnimais(this.animais, this.cursor, this.temMais);
+}
+
+abstract class AnimalPaginadoRepository {
+  Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor});
+}
+
+class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository {
   final FirebaseFirestore _firestore;
   static const String _colecao = 'animais';
 
   AnimalRepositoryImpl({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  @override
+  Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor}) async {
+    Query<Map<String, dynamic>> consulta = _firestore.collection(_colecao);
+    if (categoria != null) consulta = consulta.where('especie', isEqualTo: categoria);
+    consulta = consulta.orderBy('criadoEm', descending: true);
+    if (cursor is DocumentSnapshot<Map<String,dynamic>>) consulta = consulta.startAfterDocument(cursor);
+    final snapshot = await consulta.limit(26).get();
+    final docs = snapshot.docs.take(25).toList();
+    return PaginaAnimais(docs.map((d)=>PetModel.fromFirestore(d.data(),d.id)).toList(),
+      docs.isEmpty ? cursor : docs.last, snapshot.docs.length > 25);
+  }
 
   @override
   Future<List<PetModel>> buscarAnimais() async {
