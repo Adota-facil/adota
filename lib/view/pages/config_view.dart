@@ -1,5 +1,7 @@
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:adota_facil/view/pages/dashboard_view.dart';
 import 'package:provider/provider.dart';
 
 class ConfigView extends StatefulWidget {
@@ -371,6 +373,21 @@ class _ConfigViewState extends State<ConfigView> {
                 ),
               ],
             ),
+            if (authController.logado)
+              FutureBuilder<IdTokenResult?>(
+                future: FirebaseAuth.instance.currentUser?.getIdTokenResult(),
+                builder: (context, snapshot) {
+                  if (snapshot.data?.claims?['admin'] != true) return const SizedBox.shrink();
+                  return _construirSecao(titulo: 'Administração', itens: [
+                    _construirOpcaoClique(
+                      icone: Icons.dashboard_outlined,
+                      titulo: 'Dashboard',
+                      subtitulo: 'Indicadores da plataforma',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DashboardView())),
+                    ),
+                  ]);
+                },
+              ),
             if (authController.logado)
               _construirSecao(
                 titulo: 'Conta',
