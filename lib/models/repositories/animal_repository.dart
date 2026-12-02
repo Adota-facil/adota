@@ -122,8 +122,15 @@ class AnimalRepositoryImpl implements AnimalRepository {
   }
 
   @override
-  Future<void> excluirAnimal(String id) {
-    return _firestore.collection(_colecao).doc(id).delete();
+  Future<void> excluirAnimal(String id) async {
+    final ativo = _firestore.collection(_colecao).doc(id);
+    final arquivo = _firestore.collection('animaisArquivados').doc(id);
+    await _firestore.runTransaction((t) async {
+      final doc = await t.get(ativo);
+      if (!doc.exists) throw StateError('Animal não encontrado.');
+      t.set(arquivo, {...doc.data()!, 'arquivadoEm': FieldValue.serverTimestamp()});
+      t.delete(ativo);
+    });
   }
 
   @override
