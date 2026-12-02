@@ -84,6 +84,7 @@ class PerfilPetController extends ChangeNotifier {
     required double nota,
     required String comentario,
   }) async {
+    if (avaliadorId == 'anônimo' || avaliadorId == anuncianteId || nota < 1 || nota > 5 || comentario.length > 500) return false;
     try {
       await FirebaseFirestore.instance.collection('avaliacoes').add({
         'anuncianteId': anuncianteId,
