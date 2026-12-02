@@ -1,6 +1,7 @@
 import 'package:adota_facil/controllers/dashboard_controller.dart';
 import 'package:adota_facil/models/repositories/dashboard_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:adota_facil/services/relatorio_dashboard_service.dart';
 
 class DashboardView extends StatefulWidget {
   const DashboardView({super.key});
@@ -53,6 +54,19 @@ class _DashboardViewState extends State<DashboardView> {
     ]),
   );
 
+  Future<void> _exportar(bool pdf, Map<String,dynamic> dados) async {
+    try {
+      final servico = RelatorioDashboardService();
+      if (pdf) {
+        await servico.compartilharPdf(dados, _controller.filtrosAplicados);
+      } else {
+        await servico.compartilharCsv(dados, _controller.filtrosAplicados);
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível exportar o relatório.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Painel administrativo')),
@@ -90,6 +104,10 @@ class _DashboardViewState extends State<DashboardView> {
               if (_controller.carregando) const Center(child: CircularProgressIndicator()),
               if (_controller.erro != null) Text(_controller.erro!, style: const TextStyle(color: Colors.red)),
               if (dados != null) ...[
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(onPressed: _controller.carregando ? null : () => _exportar(true, dados), icon: const Icon(Icons.picture_as_pdf), label: const Text('Exportar PDF')),
+                  OutlinedButton.icon(onPressed: _controller.carregando ? null : () => _exportar(false, dados), icon: const Icon(Icons.table_chart), label: const Text('Exportar CSV')),
+                ]),
                 const SizedBox(height: 16),
                 const Text('Animais no período de cadastro', style: TextStyle(fontWeight: FontWeight.bold)),
                 for (final item in <String,String>{
