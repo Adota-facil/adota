@@ -40,7 +40,18 @@ service cloud.firestore {
           && resource.data.anuncianteId == request.auth.uid
           && request.resource.data.anuncianteId == resource.data.anuncianteId;
       allow delete: if autenticado()
-          && resource.data.anuncianteId == request.auth.uid;
+          && resource.data.anuncianteId == request.auth.uid
+          && existsAfter(/databases/$(database)/documents/animaisArquivados/$(animalId));
+    }
+
+    match /animaisArquivados/{animalId} {
+      allow read: if admin();
+      allow create: if autenticado()
+          && exists(/databases/$(database)/documents/animais/$(animalId))
+          && get(/databases/$(database)/documents/animais/$(animalId)).data.anuncianteId == request.auth.uid
+          && request.resource.data.diff(get(/databases/$(database)/documents/animais/$(animalId)).data).affectedKeys().hasOnly(['arquivadoEm'])
+          && request.resource.data.arquivadoEm == request.time
+          && !existsAfter(/databases/$(database)/documents/animais/$(animalId));
     }
 
     match /avaliacoes/{avaliacaoId} {
