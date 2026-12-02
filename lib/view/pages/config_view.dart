@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:adota_facil/view/pages/dashboard_view.dart';
 import 'package:adota_facil/view/pages/admin_registros_view.dart';
+import 'package:adota_facil/services/push_service.dart';
 import 'package:provider/provider.dart';
 
 class ConfigView extends StatefulWidget {
@@ -13,6 +14,31 @@ class ConfigView extends StatefulWidget {
 }
 
 class _ConfigViewState extends State<ConfigView> {
+  final _push = PushService();
+  bool _pushAtivo = false;
+  bool _pushCarregando = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _push.ativo().then((ativo) {
+      if (mounted) setState(() { _pushAtivo = ativo; _pushCarregando = false; });
+    }).catchError((Object _) {
+      if (mounted) setState(() => _pushCarregando = false);
+    });
+  }
+
+  Future<void> _alternarPush(bool valor) async {
+    if (_pushCarregando) return;
+    setState(() => _pushCarregando = true);
+    try {
+      await _push.configurar(valor);
+      if (mounted) setState(() => _pushAtivo = valor);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is StateError ? e.message.toString() : 'Não foi possível configurar notificações.')));
+    } finally { if (mounted) setState(() => _pushCarregando = false); }
+  }
+
   Widget _construirSecao({required String titulo, required List<Widget> itens}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,6 +389,15 @@ class _ConfigViewState extends State<ConfigView> {
               style: TextStyle(fontSize: 14, color: Colors.grey),
             ),
             const SizedBox(height: 24),
+            if (_push.disponivel)
+              _construirSecao(titulo: 'Notificações', itens: [
+                SwitchListTile(
+                  title: const Text('Novos animais'),
+                  subtitle: const Text('Receber avisos push de novos anúncios'),
+                  value: _pushAtivo,
+                  onChanged: _pushCarregando ? null : _alternarPush,
+                ),
+              ]),
             _construirSecao(
               titulo: 'Segurança',
               itens: [
