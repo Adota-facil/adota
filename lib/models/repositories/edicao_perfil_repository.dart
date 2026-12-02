@@ -1,0 +1,36 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class EdicaoPerfilRepository {
+  Future<void> salvar({required String uid, required String nome, required String telefone, required String estado, required String cidade, required String tipo, String? tipoAnunciante}) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('Sessão inválida.');
+    if (nome.trim().isEmpty || !['adotante', 'anunciante', 'ambos'].contains(tipo)) throw ArgumentError('Dados inválidos.');
+    await FirebaseFirestore.instance.collection('usuarios').doc(uid).update({
+      'nome': nome.trim(),
+      'telefone': telefone.trim(),
+      'estado': estado.trim(),
+      'cidade': cidade.trim(),
+      'tipo': tipo,
+      'tipoAnunciante': tipo == 'adotante' ? null : tipoAnunciante,
+    });
+  }
+
+  Future<void> solicitarEmail(String email, String senha) async {
+    final usuario = FirebaseAuth.instance.currentUser;
+    if (usuario == null || usuario.email == null) throw StateError('Sessão inválida.');
+    if (!usuario.providerData.any((p) => p.providerId == 'password')) throw StateError('A alteração de e-mail exige uma conta com senha.');
+    await usuario.reauthenticateWithCredential(EmailAuthProvider.credential(email: usuario.email!, password: senha));
+    await usuario.verifyBeforeUpdateEmail(email.trim());
+  }
+
+  Future<String?> sincronizarEmail(String uid) async {
+    final usuario = FirebaseAuth.instance.currentUser;
+    if (usuario == null || usuario.uid != uid) return null;
+    await usuario.reload();
+    final atualizado = FirebaseAuth.instance.currentUser;
+    if (atualizado == null || atualizado.uid != uid || !atualizado.emailVerified || atualizado.email == null) return null;
+    await atualizado.getIdToken(true);
+    await FirebaseFirestore.instance.collection('usuarios').doc(uid).update({'email': atualizado.email});
+    return atualizado.email;
+  }
+}
