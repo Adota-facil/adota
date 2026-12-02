@@ -10,13 +10,26 @@ service cloud.firestore {
       return autenticado() && request.auth.uid == uid;
     }
 
+    function admin() {
+      return autenticado() && request.auth.token.admin == true;
+    }
+
     function anunciante() {
       return autenticado()
           && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.tipo in ['anunciante', 'ambos'];
     }
 
     match /usuarios/{usuarioId} {
-      allow read, create, update, delete: if proprio(usuarioId);
+      allow read: if proprio(usuarioId);
+      allow create: if proprio(usuarioId)
+          && !request.resource.data.keys().hasAny(['admin', 'role', 'roles', 'permissoes'])
+          && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos'];
+      allow update: if proprio(usuarioId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin', 'role', 'roles', 'permissoes'])
+          && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos']
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+              || (request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email));
+      allow delete: if proprio(usuarioId);
     }
 
     match /animais/{animalId} {
@@ -30,6 +43,36 @@ service cloud.firestore {
           && resource.data.anuncianteId == request.auth.uid;
     }
 
+    match /avaliacoes/{avaliacaoId} {
+      allow read: if true;
+      allow create: if autenticado()
+          && request.resource.data.keys().hasOnly(['anuncianteId','avaliadorId','nota','comentario','criadoEm'])
+          && request.resource.data.avaliadorId == request.auth.uid
+          && request.resource.data.anuncianteId is string
+          && request.resource.data.anuncianteId != request.auth.uid
+          && exists(/databases/$(database)/documents/usuarios/$(request.resource.data.anuncianteId))
+          && request.resource.data.nota is number
+          && request.resource.data.nota >= 1 && request.resource.data.nota <= 5
+          && request.resource.data.comentario is string
+          && request.resource.data.comentario.size() <= 500
+          && request.resource.data.criadoEm == request.time;
+      allow delete: if admin();
+    }
+
+    match /denuncias/{denunciaId} {
+      allow create: if autenticado()
+          && request.resource.data.keys().hasOnly(['animalId','autorId','motivo','status','criadoEm'])
+          && request.resource.data.autorId == request.auth.uid
+          && request.resource.data.animalId is string
+          && exists(/databases/$(database)/documents/animais/$(request.resource.data.animalId))
+          && request.resource.data.motivo is string
+          && request.resource.data.motivo.size() >= 5
+          && request.resource.data.motivo.size() <= 500
+          && request.resource.data.status == 'pendente'
+          && request.resource.data.criadoEm == request.time;
+      allow read: if admin();
+    }
+
     match /solicitacoesAdocao/{solicitacaoId} {
       allow create: if autenticado()
           && request.resource.data.adotanteId == request.auth.uid;
@@ -37,7 +80,8 @@ service cloud.firestore {
           && (resource.data.adotanteId == request.auth.uid
               || resource.data.anuncianteId == request.auth.uid);
       allow update: if autenticado()
-          && resource.data.anuncianteId == request.auth.uid;
+          && resource.data.anuncianteId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm']);
       allow delete: if autenticado()
           && resource.data.adotanteId == request.auth.uid;
     }
