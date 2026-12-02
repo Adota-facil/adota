@@ -15,6 +15,11 @@ class EdicaoPerfilRepository {
     });
   }
 
+  Future<void> salvarFoto(String uid, String url) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('Sessão inválida.');
+    await FirebaseFirestore.instance.collection('usuarios').doc(uid).update({'fotoUrl': url, 'fotoBase64': ''});
+  }
+
   Future<void> solicitarEmail(String email, String senha) async {
     final usuario = FirebaseAuth.instance.currentUser;
     if (usuario == null || usuario.email == null) throw StateError('Sessão inválida.');
