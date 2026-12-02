@@ -2,6 +2,7 @@ import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:adota_facil/view/pages/dashboard_view.dart';
+import 'package:adota_facil/view/pages/admin_registros_view.dart';
 import 'package:provider/provider.dart';
 
 class ConfigView extends StatefulWidget {
@@ -385,6 +386,8 @@ class _ConfigViewState extends State<ConfigView> {
                       subtitulo: 'Indicadores da plataforma',
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DashboardView())),
                     ),
+                    for (final item in {'usuarios':'Usuários', 'animais':'Animais e moderação', 'denuncias':'Denúncias', 'auditoria':'Auditoria'}.entries)
+                      _construirOpcaoClique(icone: Icons.admin_panel_settings_outlined, titulo: item.value, subtitulo: 'Gestão administrativa', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminRegistrosView(colecao: item.key, titulo: item.value)))),
                   ]);
                 },
               ),
