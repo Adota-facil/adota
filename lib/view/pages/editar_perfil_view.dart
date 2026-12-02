@@ -14,6 +14,8 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
   final _repository = EdicaoPerfilRepository();
   late final TextEditingController _nome, _telefone, _estado, _cidade, _email;
   late String _tipo;
+  late String _tipoAnunciante;
+  static const _tiposAnunciante = ['Protetor Independente', 'ONG', 'Abrigo'];
   bool _salvando = false;
 
   @override
@@ -26,6 +28,7 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
     _cidade = TextEditingController(text: u.cidade);
     _email = TextEditingController(text: u.email);
     _tipo = ['adotante', 'anunciante', 'ambos'].contains(u.tipo) ? u.tipo : 'adotante';
+    _tipoAnunciante = _tiposAnunciante.contains(u.tipoAnunciante) ? u.tipoAnunciante! : _tiposAnunciante.first;
   }
 
   @override
@@ -43,7 +46,7 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
     setState(() => _salvando = true);
     try {
       await _repository.salvar(uid: widget.usuario.id, nome: _nome.text, telefone: _telefone.text,
-        estado: _estado.text, cidade: _cidade.text, tipo: _tipo, tipoAnunciante: widget.usuario.tipoAnunciante);
+        estado: _estado.text, cidade: _cidade.text, tipo: _tipo, tipoAnunciante: _tipoAnunciante);
       if (!mounted) return;
       _mensagem('Perfil atualizado.');
       Navigator.pop(context);
@@ -101,6 +104,13 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
         ],
         onChanged: _salvando ? null : (v) => setState(() => _tipo = v!),
       ),
+      if (_tipo != 'adotante')
+        DropdownButtonFormField<String>(
+          initialValue: _tipoAnunciante,
+          decoration: const InputDecoration(labelText: 'Tipo de anunciante'),
+          items: _tiposAnunciante.map((tipo) => DropdownMenuItem(value: tipo, child: Text(tipo))).toList(),
+          onChanged: _salvando ? null : (v) => setState(() => _tipoAnunciante = v!),
+        ),
       const SizedBox(height: 16),
       FilledButton(onPressed: _salvando ? null : _salvar, child: const Text('Salvar alterações')),
       const Divider(height: 40),
