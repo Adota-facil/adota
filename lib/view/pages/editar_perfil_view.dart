@@ -1,0 +1,133 @@
+import 'package:adota_facil/models/usuario_model.dart';
+import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
+import 'package:flutter/material.dart';
+
+class EditarPerfilView extends StatefulWidget {
+  final UsuarioModel usuario;
+  const EditarPerfilView({super.key, required this.usuario});
+  @override
+  State<EditarPerfilView> createState() => _EditarPerfilViewState();
+}
+
+class _EditarPerfilViewState extends State<EditarPerfilView> {
+  final _form = GlobalKey<FormState>();
+  final _repository = EdicaoPerfilRepository();
+  late final TextEditingController _nome, _telefone, _estado, _cidade, _email;
+  late String _tipo;
+  bool _salvando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final u = widget.usuario;
+    _nome = TextEditingController(text: u.nome);
+    _telefone = TextEditingController(text: u.telefone ?? '');
+    _estado = TextEditingController(text: u.estado);
+    _cidade = TextEditingController(text: u.cidade);
+    _email = TextEditingController(text: u.email);
+    _tipo = ['adotante', 'anunciante', 'ambos'].contains(u.tipo) ? u.tipo : 'adotante';
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_nome, _telefone, _estado, _cidade, _email]) { c.dispose(); }
+    super.dispose();
+  }
+
+  void _mensagem(String texto) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  Future<void> _salvar() async {
+    if (_salvando || !_form.currentState!.validate()) return;
+    setState(() => _salvando = true);
+    try {
+      await _repository.salvar(uid: widget.usuario.id, nome: _nome.text, telefone: _telefone.text,
+        estado: _estado.text, cidade: _cidade.text, tipo: _tipo, tipoAnunciante: widget.usuario.tipoAnunciante);
+      if (!mounted) return;
+      _mensagem('Perfil atualizado.');
+      Navigator.pop(context);
+    } catch (_) {
+      _mensagem('Não foi possível atualizar o perfil.');
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  Future<void> _alterarEmail() async {
+    final senha = await showDialog<String>(context: context, builder: (_) => const _ConfirmarSenha());
+    if (!mounted || senha == null) return;
+    setState(() => _salvando = true);
+    try {
+      await _repository.solicitarEmail(_email.text, senha);
+      _mensagem('Confirme o link enviado ao novo e-mail e depois toque em Sincronizar e-mail.');
+    } catch (_) {
+      _mensagem('Não foi possível solicitar a alteração. Confira o e-mail, a senha e o método de login.');
+    } finally { if (mounted) setState(() => _salvando = false); }
+  }
+
+  Future<void> _sincronizar() async {
+    setState(() => _salvando = true);
+    try {
+      final email = await _repository.sincronizarEmail(widget.usuario.id);
+      if (mounted && email != null) _email.text = email;
+      _mensagem(email == null ? 'Confirme o e-mail antes de sincronizar.' : 'E-mail sincronizado.');
+    } catch (_) { _mensagem('Entre novamente na conta e tente sincronizar.'); }
+    finally { if (mounted) setState(() => _salvando = false); }
+  }
+
+  Widget _campo(String titulo, TextEditingController c, {bool obrigatorio = false, TextInputType? teclado}) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(controller: c, enabled: !_salvando, keyboardType: teclado,
+      decoration: InputDecoration(labelText: titulo, border: const OutlineInputBorder()),
+      validator: (v) => obrigatorio && (v ?? '').trim().isEmpty ? 'Preencha este campo.' : null),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Editar perfil')),
+    body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(20), children: [
+      _campo('Nome completo', _nome, obrigatorio: true),
+      _campo('WhatsApp', _telefone, teclado: TextInputType.phone),
+      _campo('Estado (UF)', _estado),
+      _campo('Cidade', _cidade),
+      DropdownButtonFormField<String>(
+        initialValue: _tipo,
+        decoration: const InputDecoration(labelText: 'Tipo de usuário'),
+        items: const [
+          DropdownMenuItem(value: 'adotante', child: Text('Adotante')),
+          DropdownMenuItem(value: 'anunciante', child: Text('Anunciante')),
+          DropdownMenuItem(value: 'ambos', child: Text('Adotante e anunciante')),
+        ],
+        onChanged: _salvando ? null : (v) => setState(() => _tipo = v!),
+      ),
+      const SizedBox(height: 16),
+      FilledButton(onPressed: _salvando ? null : _salvar, child: const Text('Salvar alterações')),
+      const Divider(height: 40),
+      _campo('E-mail', _email, teclado: TextInputType.emailAddress),
+      OutlinedButton(onPressed: _salvando ? null : _alterarEmail, child: const Text('Solicitar alteração de e-mail')),
+      TextButton(onPressed: _salvando ? null : _sincronizar, child: const Text('Sincronizar e-mail confirmado')),
+      if (_salvando) const Center(child: CircularProgressIndicator()),
+    ])),
+  );
+}
+
+class _ConfirmarSenha extends StatefulWidget {
+  const _ConfirmarSenha();
+  @override
+  State<_ConfirmarSenha> createState() => _ConfirmarSenhaState();
+}
+class _ConfirmarSenhaState extends State<_ConfirmarSenha> {
+  final _senha = TextEditingController();
+  @override
+  void dispose() { _senha.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Confirme sua senha'),
+    content: TextField(controller: _senha, obscureText: true, decoration: const InputDecoration(labelText: 'Senha atual')),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+      FilledButton(onPressed: () { if (_senha.text.isNotEmpty) Navigator.pop(context, _senha.text); }, child: const Text('Confirmar')),
+    ],
+  );
+}
