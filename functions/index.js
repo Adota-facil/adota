@@ -59,3 +59,15 @@ exports.api = onRequest({ region: 'southamerica-east1', cors: true, maxInstances
     return res.status(500).json({erro:'Não foi possível consultar indicadores'});
   }
 });
+
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+exports.notificarNovoAnimal = onDocumentCreated({document:'animais/{animalId}',region:'southamerica-east1'}, async event => {
+  const animal = event.data?.data();
+  if (!animal || animal.adotado === true) return;
+  await getMessaging().send({
+    topic:'novos_animais',
+    notification:{title:'Novo animal para adoção',body:'Confira os novos anúncios no Adota Fácil.'},
+    data:{animalId:event.params.animalId},
+  });
+});
