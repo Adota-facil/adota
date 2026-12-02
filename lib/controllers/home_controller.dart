@@ -52,8 +52,6 @@ class HomeController extends ChangeNotifier
   @override
   bool get salvando => _salvando;
 
-  Null get curiosidades => null;
-
   @override
   Future<void> carregarAnimais() => _executarComCarregando(() async {
     _animais = await _repository.buscarAnimais();
