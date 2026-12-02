@@ -34,6 +34,12 @@ class HomeController extends ChangeNotifier
   });
 
   List<PetModel> _animais = [];
+  Object? _cursor;
+  bool _temMais = false;
+  bool _carregandoMais = false;
+  int _geracao = 0;
+  bool get temMais => _temMais;
+  bool get carregandoMais => _carregandoMais;
 
   @override
   List<PetModel> get animais => List.unmodifiable(_animais);
@@ -56,7 +62,7 @@ class HomeController extends ChangeNotifier
 
   @override
   Future<void> carregarAnimais() => _executarComCarregando(() async {
-    _animais = await _repository.buscarAnimais();
+    await _buscarPrimeiraPagina(_categoriaSelecionada);
     _aoAtualizarAnimais?.call(_animais);
   }, _erroCarregarAnimais);
 
@@ -65,11 +71,49 @@ class HomeController extends ChangeNotifier
     _categoriaSelecionada = categoria;
     _analytics.logFiltroCategoriaUsado(categoria: categoria);
     return _executarComCarregando(
-      () async => _animais = categoria == categoriaTodos
-          ? await _repository.buscarAnimais()
-          : await _repository.buscarPorCategoria(categoria),
+      () => _buscarPrimeiraPagina(categoria),
       _erroFiltrarCategoria,
     );
+  }
+
+  Future<void> _buscarPrimeiraPagina(String categoria) async {
+    final geracao = ++_geracao;
+    final repo = _repository;
+    if (repo is AnimalPaginadoRepository) {
+      final pagina = await repo.buscarPagina(categoria: categoria == categoriaTodos ? null : categoria);
+      if (geracao != _geracao) return;
+      _animais = pagina.animais;
+      _cursor = pagina.cursor;
+      _temMais = pagina.temMais;
+    } else {
+      final animais = categoria == categoriaTodos ? await repo.buscarAnimais() : await repo.buscarPorCategoria(categoria);
+      if (geracao != _geracao) return;
+      _animais = animais;
+      _cursor = null;
+      _temMais = false;
+    }
+  }
+
+  Future<void> carregarMais() async {
+    final repo = _repository;
+    if (repo is! AnimalPaginadoRepository || _carregando || _carregandoMais || !_temMais) return;
+    final geracao = _geracao;
+    _carregandoMais = true;
+    notifyListeners();
+    try {
+      final pagina = await repo.buscarPagina(categoria: _categoriaSelecionada == categoriaTodos ? null : _categoriaSelecionada, cursor: _cursor);
+      if (geracao != _geracao) return;
+      final ids = _animais.map((a) => a.id).toSet();
+      _animais = [..._animais, ...pagina.animais.where((a) => !ids.contains(a.id))];
+      _cursor = pagina.cursor;
+      _temMais = pagina.temMais;
+      _erro = null;
+    } catch (_) {
+      _erro = _erroCarregarAnimais;
+    } finally {
+      _carregandoMais = false;
+      notifyListeners();
+    }
   }
 
   @override
