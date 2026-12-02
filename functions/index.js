@@ -72,3 +72,9 @@ exports.notificarNovoAnimal = onDocumentCreated({document:'animais/{animalId}',r
     data:{animalId:event.params.animalId},
   });
 });
+
+const functionsV1 = require('firebase-functions/v1');
+const { limparConta } = require('./contas');
+exports.limparContaExcluida = functionsV1.region('southamerica-east1').runWith({failurePolicy:true,timeoutSeconds:540}).auth.user().onDelete(async usuario => {
+  await limparConta(usuario.uid);
+});
