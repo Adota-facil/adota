@@ -1,6 +1,7 @@
 import 'package:adota_facil/controllers/home_controller.dart';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/view/widgets/pet_card_widget.dart';
+import 'package:adota_facil/view/constants/pet_constantes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -115,7 +116,7 @@ class _SearchPageViewState extends State<SearchPageView> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final categorias = _opcoesPara(pets, (pet) => pet.especie);
+            final categorias = [...PetConstantes.especies];
             final racas = _opcoesPara(pets, (pet) => pet.raca);
             final idades = _opcoesPara(pets, (pet) => pet.idade);
             final regioes = _opcoesPara(pets, (pet) => pet.localizacao);
@@ -297,7 +298,17 @@ class _SearchPageViewState extends State<SearchPageView> {
 
             const SizedBox(height: 4),
 
+            if (controller.temMais)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('A pesquisa considera os anúncios carregados. Carregue mais para ampliar os resultados.', style: TextStyle(fontSize: 12))),
             Expanded(child: _construirConteudo(controller, filteredPets)),
+            if (controller.temMais)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 100),
+                child: Center(child: OutlinedButton(
+                  onPressed: controller.carregandoMais ? null : controller.carregarMais,
+                  child: Text(controller.carregandoMais ? 'Carregando...' : 'Carregar mais anúncios'),
+                )),
+              ),
           ],
         ),
       ),
@@ -329,10 +340,10 @@ class _SearchPageViewState extends State<SearchPageView> {
     }
 
     if (filteredPets.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Nenhum pet encontrado.',
-          style: TextStyle(color: Colors.grey, fontSize: 16),
+          controller.temMais ? 'Nenhum resultado nos anúncios carregados.' : 'Nenhum pet encontrado.',
+          style: const TextStyle(color: Colors.grey, fontSize: 16),
         ),
       );
     }
