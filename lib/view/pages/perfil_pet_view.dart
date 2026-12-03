@@ -289,62 +289,7 @@ class PerfilPetView extends StatelessWidget {
                       try {
                         final dados = await AdotaApiService().solicitar('/animais/${Uri.encodeComponent(pet.id)}/contato');
                         final telefone = dados['telefone'] as String;
-                        if (!RegExp(r'^55[1-9]\d{9,10}
-                  );
-                },
-              ),
-              if (!eDonoDoPet && usuarioAtualId != null)
-                TextButton.icon(
-                  icon: const Icon(Icons.flag_outlined),
-                  label: const Text('Denunciar anúncio'),
-                  onPressed: () async {
-                    final enviado = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => DenunciaDialog(animalId: pet.id));
-                    if (context.mounted && enviado == true) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Denúncia enviada para análise.')));
-                    }
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGaleriaFotos(PetModel pet) {
-    final galeria = pet.fotosBase64.isNotEmpty ? pet.fotosBase64 : pet.fotos;
-    final usaBase64 = pet.fotosBase64.isNotEmpty;
-
-    if (galeria.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 80,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: galeria.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: PetImageWidget(
-                  fotoBase64: usaBase64 ? galeria[index] : '',
-                  fotoUrl: usaBase64 ? '' : galeria[index],
-                  width: 80,
-                  height: 80,
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-}
-).hasMatch(telefone)) throw StateError('Contato inválido.');
+                        if (!RegExp(r'^55[1-9]\d{9,10}$').hasMatch(telefone)) throw StateError('Contato inválido.');
                         final uri = Uri.https('wa.me', '/$telefone', {'text': 'Olá! Vi o anúncio de ${pet.nome} no Adota Fácil e gostaria de saber mais sobre a adoção.'});
                         if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw StateError('Não foi possível abrir o WhatsApp.');
                       } catch (e) {
