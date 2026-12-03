@@ -32,13 +32,17 @@ class RelatorioDashboardService {
     return '"${seguro.replaceAll('"','""')}"';
   }
 
-  Future<void> compartilharCsv(Map<String,dynamic> dados, Map<String,String> filtros) async {
+  Uint8List gerarCsv(Map<String,dynamic> dados, Map<String,String> filtros) {
     final texto = _linhas(dados,filtros).map((l)=>l.map(_csvCampo).join(';')).join('\r\n');
-    final bytes = Uint8List.fromList([0xef,0xbb,0xbf,...utf8.encode(texto)]);
+    return Uint8List.fromList([0xef,0xbb,0xbf,...utf8.encode(texto)]);
+  }
+
+  Future<void> compartilharCsv(Map<String,dynamic> dados, Map<String,String> filtros) async {
+    final bytes = gerarCsv(dados, filtros);
     await SharePlus.instance.share(ShareParams(files:[XFile.fromData(bytes,mimeType:'text/csv')],fileNameOverrides:['adota-facil-relatorio.csv']));
   }
 
-  Future<void> compartilharPdf(Map<String,dynamic> dados, Map<String,String> filtros) async {
+  Future<Uint8List> gerarPdf(Map<String,dynamic> dados, Map<String,String> filtros) async {
     final doc = pw.Document();
     doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, build: (context) => [
       pw.Header(level:0, text:'Adota Fácil | Relatório administrativo'),
@@ -52,6 +56,10 @@ class RelatorioDashboardService {
       pw.Header(level:1,text:'Localidades'),
       pw.TableHelper.fromTextArray(headers:['Localidade','Total'],data:(dados['localidades'] as Map? ?? {}).entries.map((e)=>[e.key.toString(),e.value.toString()]).toList()),
     ]));
-    await SharePlus.instance.share(ShareParams(files:[XFile.fromData(await doc.save(),mimeType:'application/pdf')],fileNameOverrides:['adota-facil-relatorio.pdf']));
+    return doc.save();
+  }
+
+  Future<void> compartilharPdf(Map<String,dynamic> dados, Map<String,String> filtros) async {
+    await SharePlus.instance.share(ShareParams(files:[XFile.fromData(await gerarPdf(dados, filtros),mimeType:'application/pdf')],fileNameOverrides:['adota-facil-relatorio.pdf']));
   }
 }
