@@ -1,4 +1,5 @@
 const { calcular } = require('./indicadores');
+const { contarTransicoes } = require('./historico');
 
 function criarApi({getAuth,getFirestore,administrar}) {
   return async (req, res) => {
@@ -43,13 +44,14 @@ function criarApi({getAuth,getFirestore,administrar}) {
   if (filtro.inicio && filtro.fim && filtro.inicio > filtro.fim) return res.status(400).json({erro:'Período inválido'});
   try {
     const db = getFirestore();
-    const [a,u,s,arquivados] = await Promise.all([
+    const [a,u,s,arquivados,eventos] = await Promise.all([
       db.collection('animais').select('especie','adotado','criadoEm','adotadoEm','localizacao','statusSaude','genero').get(),
       db.collection('usuarios').select('tipo','tipoAnunciante').get(),
       db.collection('solicitacoesAdocao').select('status').get(),
       db.collection('animaisArquivados').select('especie','adotado','criadoEm','adotadoEm','localizacao','statusSaude','genero','arquivadoEm').get(),
+      db.collection('historicoAdocoes').select('acao','especie','ocorridoEm').get(),
     ]);
-    return res.json(calcular([...a.docs,...arquivados.docs].map(d=>d.data()),u.docs.map(d=>d.data()),s.docs.map(d=>d.data()),filtro));
+    return res.json({...calcular([...a.docs,...arquivados.docs].map(d=>d.data()),u.docs.map(d=>d.data()),s.docs.map(d=>d.data()),filtro), transicoes:contarTransicoes(eventos.docs.map(d=>d.data()),filtro)});
   } catch (erro) {
     console.error('Falha ao calcular indicadores', erro.code || 'unknown');
     return res.status(500).json({erro:'Não foi possível consultar indicadores'});
