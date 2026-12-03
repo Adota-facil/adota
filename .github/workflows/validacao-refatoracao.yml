@@ -30,6 +30,7 @@ jobs:
       - run: functions/node_modules/.bin/firebase emulators:exec --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions "npm --prefix functions run test:rules"
         working-directory: .
       - run: npm audit --omit=dev --audit-level=moderate
+      - run: npm audit --audit-level=high
   flutter:
     runs-on: ubuntu-latest
     steps:
