@@ -80,6 +80,7 @@ class _DashboardViewState extends State<DashboardView> {
             padding: const EdgeInsets.all(16),
             children: [
               DropdownButtonFormField<String>(
+                key: ValueKey(_especie),
                 initialValue: _especie,
                 decoration: const InputDecoration(labelText: 'Espécie'),
                 items: const [
