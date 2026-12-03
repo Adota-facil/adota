@@ -80,7 +80,7 @@ class HomeController extends ChangeNotifier
     final geracao = ++_geracao;
     final repo = _repository;
     if (repo is AnimalPaginadoRepository) {
-      final pagina = await repo.buscarPagina(categoria: categoria == categoriaTodos ? null : categoria);
+      final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: categoria == categoriaTodos ? null : categoria);
       if (geracao != _geracao) return;
       _animais = pagina.animais;
       _cursor = pagina.cursor;
@@ -101,7 +101,7 @@ class HomeController extends ChangeNotifier
     _carregandoMais = true;
     notifyListeners();
     try {
-      final pagina = await repo.buscarPagina(categoria: _categoriaSelecionada == categoriaTodos ? null : _categoriaSelecionada, cursor: _cursor);
+      final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: _categoriaSelecionada == categoriaTodos ? null : _categoriaSelecionada, cursor: _cursor);
       if (geracao != _geracao) return;
       final ids = _animais.map((a) => a.id).toSet();
       _animais = [..._animais, ...pagina.animais.where((a) => !ids.contains(a.id))];
