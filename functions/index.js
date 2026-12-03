@@ -3,10 +3,12 @@ const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { criarApi } = require('./api');
+const { documentacao } = require('./docs');
 const { administrar } = require('./admin');
 initializeApp();
 
-exports.api = onRequest({ region: 'southamerica-east1', cors: true, maxInstances: 5 }, criarApi({getAuth,getFirestore,administrar}));
+const handler = criarApi({getAuth,getFirestore,administrar});
+exports.api = onRequest({ region: 'southamerica-east1', cors: true, maxInstances: 5 }, (req,res) => documentacao(req,res) ? undefined : handler(req,res));
 
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
