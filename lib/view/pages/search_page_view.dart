@@ -98,7 +98,7 @@ class _SearchPageViewState extends State<SearchPageView> {
       )),
       if (_controller.temMais && !_controller.carregando)
         OutlinedButton(onPressed:_controller.carregarMais,child:Text(_controller.erro != null ? 'Tentar novamente' : 'Pesquisar mais anúncios')),
-      const SizedBox(height:85),
+      const SizedBox(height:140),
     ]),
   )));
 }
