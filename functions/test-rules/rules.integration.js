@@ -1,0 +1,55 @@
+const {before,after,beforeEach,test} = require('node:test');
+const {readFileSync} = require('node:fs');
+const {initializeTestEnvironment,assertFails,assertSucceeds} = require('@firebase/rules-unit-testing');
+const {doc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp,getDoc,Timestamp} = require('firebase/firestore');
+const {ref,uploadBytes} = require('firebase/storage');
+let env;
+const animal = {anuncianteId:'dono',nome:'Boby',especie:'Cachorro',adotado:false,criadoEm:Timestamp.fromMillis(1000)};
+before(async()=>{
+  env=await initializeTestEnvironment({
+    projectId:'demo-adota-facil',
+    firestore:{rules:readFileSync('../firestore.rules','utf8')},
+    storage:{rules:readFileSync('../storage.rules','utf8')},
+  });
+});
+after(async()=>{if(env)await env.cleanup();});
+beforeEach(async()=>{
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,'usuarios','dono'),{tipo:'anunciante',email:'dono@example.test'});
+    await setDoc(doc(db,'usuarios','outro'),{tipo:'adotante',email:'outro@example.test'});
+    await setDoc(doc(db,'usuarios','bloqueado'),{tipo:'anunciante',bloqueado:true});
+    await setDoc(doc(db,'animais','pet'),animal);
+  });
+});
+test('perfil privado e impossibilidade de autoatribuir admin ou desbloqueio',async()=>{
+  const outro=env.authenticatedContext('outro').firestore();
+  await assertFails(getDoc(doc(outro,'usuarios','dono')));
+  await assertFails(updateDoc(doc(outro,'usuarios','outro'),{admin:true}));
+  await assertSucceeds(updateDoc(doc(outro,'usuarios','outro'),{nome:'Novo nome'}));
+  const bloqueado=env.authenticatedContext('bloqueado').firestore();
+  await assertFails(updateDoc(doc(bloqueado,'usuarios','bloqueado'),{bloqueado:false}));
+});
+test('somente proprietario registra adocao com data real',async()=>{
+  const outro=env.authenticatedContext('outro').firestore();
+  const dono=env.authenticatedContext('dono').firestore();
+  await assertFails(updateDoc(doc(outro,'animais','pet'),{adotado:true,adotadoEm:serverTimestamp()}));
+  await assertFails(updateDoc(doc(dono,'animais','pet'),{adotado:true,adotadoEm:Timestamp.fromMillis(42)}));
+  await assertSucceeds(updateDoc(doc(dono,'animais','pet'),{adotado:true,adotadoEm:serverTimestamp()}));
+});
+test('remocao exige arquivamento atomico',async()=>{
+  const db=env.authenticatedContext('dono').firestore();
+  await assertFails(deleteDoc(doc(db,'animais','pet')));
+  const batch=writeBatch(db);
+  batch.set(doc(db,'animaisArquivados','pet'),{...animal,arquivadoEm:serverTimestamp()});
+  batch.delete(doc(db,'animais','pet'));
+  await assertSucceeds(batch.commit());
+});
+test('storage restringe upload ao proprietario',async()=>{
+  const bytes=new Uint8Array([255,216,255,217]);
+  const dono=env.authenticatedContext('dono').storage();
+  const outro=env.authenticatedContext('outro').storage();
+  await assertFails(uploadBytes(ref(outro,'pets/dono/pet/foto.jpg'),bytes,{contentType:'image/jpeg'}));
+  await assertSucceeds(uploadBytes(ref(dono,'pets/dono/pet/foto.jpg'),bytes,{contentType:'image/jpeg'}));
+});
