@@ -1,0 +1,25 @@
+const {test,after}=require('node:test');
+const assert=require('node:assert/strict');
+const {initializeApp,deleteApp}=require('firebase-admin/app');
+const {getAuth}=require('firebase-admin/auth');
+const {getFirestore}=require('firebase-admin/firestore');
+const {criarApi}=require('../api');
+const {administrar}=require('../admin');
+if(!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST)throw Error('Execute somente com emuladores');
+const app=initializeApp({projectId:'demo-adota-facil'});
+after(()=>deleteApp(app));
+test('administrador autenticado consulta dados reais do emulador',async()=>{
+  const auth=getAuth(),db=getFirestore();
+  const email='admin@example.test',password='SenhaTeste123!';
+  const u=await auth.createUser({email,password});
+  await auth.setCustomUserClaims(u.uid,{admin:true});
+  const resp=await fetch('http://'+process.env.FIREBASE_AUTH_EMULATOR_HOST+'/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
+  assert.equal(resp.status,200);
+  const {idToken}=await resp.json();
+  await db.collection('animais').doc('api-integracao').set({especie:'Gato',adotado:false,criadoEm:new Date('2026-12-01')});
+  const handler=criarApi({getAuth,getFirestore,administrar});
+  let status=200,dados;
+  await handler({path:'/dashboard/resumo',method:'GET',query:{},get:()=> 'Bearer '+idToken},{set(){},status(v){status=v;return this;},json(v){dados=v;return this;}});
+  assert.equal(status,200);
+  assert.ok(dados.gatos>=1);
+});
