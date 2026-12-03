@@ -64,27 +64,38 @@ class PetModel {
     required String id,
     required DateTime? criadoEm,
   }) {
-    final fotosBase64 = List<String>.from(data['fotosBase64'] ?? const []);
+    String texto(String campo, [String padrao = '']) {
+      final valor = data[campo];
+      return valor is String ? valor : padrao;
+    }
+
+    List<String> listaDeFotos(String campo) {
+      final valor = data[campo];
+      return valor is List ? valor.whereType<String>().toList() : const [];
+    }
+
+    final fotosBase64 = listaDeFotos('fotosBase64');
     return PetModel(
       id: id,
-      nome: data['nome'] ?? '',
-      especie: data['especie'] ?? '',
-      statusSaude: data['statusSaude'] ?? '',
-      idade: data['idade'] ?? '',
-      porte: data['porte'] ?? '',
-      genero: data['genero'] ?? _generoPadrao,
-      fotoUrl: data['fotoUrl'] ?? '',
-      adotado: data['adotado'] ?? false,
+      nome: texto('nome'),
+      especie: texto('especie'),
+      statusSaude: texto('statusSaude'),
+      idade: texto('idade'),
+      porte: texto('porte'),
+      genero: texto('genero', _generoPadrao),
+      fotoUrl: texto('fotoUrl'),
+      adotado: data['adotado'] == true,
       criadoEm: criadoEm,
-      raca: data['raca'] ?? '',
-      descricao: data['descricao'] ?? '',
-      localizacao: data['localizacao'] ?? '',
-      anuncianteId: data['anuncianteId'] ?? '',
-      usuarioNome: data['usuarioNome'] ?? '',
-      fotos: List<String>.from(data['fotos'] ?? const []),
-      fotoBase64:
-          data['fotoBase64'] ??
-          (fotosBase64.isNotEmpty ? fotosBase64.first : ''),
+      raca: texto('raca'),
+      descricao: texto('descricao'),
+      localizacao: texto('localizacao'),
+      anuncianteId: texto('anuncianteId'),
+      usuarioNome: texto('usuarioNome'),
+      fotos: listaDeFotos('fotos'),
+      fotoBase64: texto(
+        'fotoBase64',
+        fotosBase64.isEmpty ? '' : fotosBase64.first,
+      ),
       fotosBase64: fotosBase64,
     );
   }

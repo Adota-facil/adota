@@ -70,9 +70,12 @@ test('gravações do catálogo público aceitam apenas campos do anúncio',async
   const novo={...animal,criadoEm:serverTimestamp()};
   await assertFails(setDoc(doc(db,'animais','novo'),{...novo,telefone:'contato privado'}));
   await assertSucceeds(setDoc(doc(db,'animais','novo'),novo));
+  await assertFails(setDoc(doc(db,'animais','outro-novo'),{...novo,nome:[] }));
+  await assertFails(updateDoc(doc(db,'animais','pet'),{fotos:[false]}));
+  await assertFails(updateDoc(doc(db,'animais','pet'),{descricao:'x'.repeat(5001)}));
   await assertFails(updateDoc(doc(db,'animais','pet'),{email:'dono@example.test'}));
   await env.withSecurityRulesDisabled(async ctx=>{
-    await updateDoc(doc(ctx.firestore(),'animais','pet'),{campoLegado:true});
+    await updateDoc(doc(ctx.firestore(),'animais','pet'),{campoLegado:true,idade:42});
   });
   await assertSucceeds(updateDoc(doc(db,'animais','pet'),{nome:'Nome atualizado'}));
 });

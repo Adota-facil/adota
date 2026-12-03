@@ -41,10 +41,43 @@ service cloud.firestore {
           'fotoBase64', 'fotosBase64'];
     }
 
+    function textoValido(dados, alterados, campo, limite) {
+      let valor = dados.get(campo, '');
+      return !alterados.hasAny([campo]) || (valor is string && valor.size() <= limite);
+    }
+
+    function fotosValidas(dados, alterados, campo, limite) {
+      let fotos = dados.get(campo, []);
+      return !alterados.hasAny([campo]) || (fotos is list && fotos.size() <= 5
+          && (fotos.size() < 1 || (fotos[0] is string && fotos[0].size() <= limite))
+          && (fotos.size() < 2 || (fotos[1] is string && fotos[1].size() <= limite))
+          && (fotos.size() < 3 || (fotos[2] is string && fotos[2].size() <= limite))
+          && (fotos.size() < 4 || (fotos[3] is string && fotos[3].size() <= limite))
+          && (fotos.size() < 5 || (fotos[4] is string && fotos[4].size() <= limite)));
+    }
+
+    function dadosPublicosValidos(dados, alterados) {
+      return textoValido(dados, alterados, 'nome', 180)
+          && textoValido(dados, alterados, 'especie', 120)
+          && textoValido(dados, alterados, 'idade', 120)
+          && textoValido(dados, alterados, 'porte', 120)
+          && textoValido(dados, alterados, 'genero', 120)
+          && textoValido(dados, alterados, 'raca', 180)
+          && textoValido(dados, alterados, 'descricao', 5000)
+          && textoValido(dados, alterados, 'statusSaude', 500)
+          && textoValido(dados, alterados, 'localizacao', 300)
+          && textoValido(dados, alterados, 'usuarioNome', 250)
+          && textoValido(dados, alterados, 'fotoUrl', 4096)
+          && textoValido(dados, alterados, 'fotoBase64', 950000)
+          && fotosValidas(dados, alterados, 'fotos', 4096)
+          && fotosValidas(dados, alterados, 'fotosBase64', 950000);
+    }
+
     match /animais/{animalId} {
       allow read: if true;
       allow create: if anunciante()
           && request.resource.data.keys().hasOnly(camposAnuncio())
+          && dadosPublicosValidos(request.resource.data, request.resource.data.keys())
           && request.resource.data.anuncianteId == request.auth.uid
           && !exists(/databases/$(database)/documents/animaisArquivados/$(animalId))
           && request.resource.data.adotado == false
@@ -54,7 +87,10 @@ service cloud.firestore {
           && resource.data.anuncianteId == request.auth.uid
           && request.resource.data.anuncianteId == resource.data.anuncianteId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposAnuncio())
+          && dadosPublicosValidos(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['criadoEm'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['atualizadoEm'])
+              || request.resource.data.atualizadoEm == request.time)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['adotado','adotadoEm'])
               || (request.resource.data.adotado is bool && request.resource.data.adotado != resource.data.get('adotado', false)
                   && ((request.resource.data.adotado == true && request.resource.data.adotadoEm == request.time)
