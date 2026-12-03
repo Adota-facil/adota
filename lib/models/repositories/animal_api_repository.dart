@@ -1,0 +1,110 @@
+import 'package:adota_facil/models/pet_model.dart';
+import 'package:adota_facil/models/repositories/animal_repository.dart';
+import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/adota_api_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+AnimalRepository repositorioDeAnimais() =>
+    adotaApiPython ? AnimalApiRepository() : AnimalRepositoryImpl();
+
+AnimalPaginadoRepository repositorioPaginadoDeAnimais() =>
+    adotaApiPython ? AnimalApiRepository() : AnimalRepositoryImpl();
+
+class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository {
+  final AdotaApiService _api;
+
+  const AnimalApiRepository({AdotaApiService api = const AdotaApiService()})
+    : _api = api;
+
+  Future<PaginaAnimais> _buscar({
+    String? categoria,
+    String? anunciante,
+    Object? cursor,
+  }) async {
+    final resposta = await _api.solicitar(
+      '/animais',
+      autenticado: false,
+      filtros: {
+        if (categoria != null) 'categoria': categoria,
+        if (anunciante != null) 'anunciante': anunciante,
+        if (cursor is String) 'cursor': cursor,
+      },
+    );
+    final itens = (resposta['itens'] as List<dynamic>)
+        .map((item) => PetModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+    final proximo = resposta['proximo'];
+    return PaginaAnimais(itens, proximo, proximo != null);
+  }
+
+  @override
+  Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor}) =>
+      _buscar(categoria: categoria, cursor: cursor);
+
+  Future<List<PetModel>> _buscarTodos({String? categoria, String? anunciante}) async {
+    final animais = <PetModel>[];
+    Object? cursor;
+    do {
+      final pagina = await _buscar(categoria: categoria, anunciante: anunciante, cursor: cursor);
+      animais.addAll(pagina.animais);
+      cursor = pagina.cursor;
+    } while (cursor != null);
+    return animais;
+  }
+
+  @override
+  Future<List<PetModel>> buscarAnimais() => _buscarTodos();
+
+  @override
+  Future<List<PetModel>> buscarPorCategoria(String categoria) =>
+      _buscarTodos(categoria: categoria);
+
+  @override
+  Future<List<PetModel>> buscarPorAnunciante(String anuncianteId) async {
+    final pets = await _buscarTodos(anunciante: anuncianteId);
+    pets.sort((a, b) => (b.criadoEm?.millisecondsSinceEpoch ?? -1)
+        .compareTo(a.criadoEm?.millisecondsSinceEpoch ?? -1));
+    return pets;
+  }
+
+  @override
+  Future<PetModel> buscarPorId(String id) async => PetModel.fromJson(
+    await _api.solicitar(_caminho(id), autenticado: false),
+  );
+
+  @override
+  Future<void> cadastrarAnimal(PetModel animal) async {
+    await _api.solicitar('/animais', corpo: {
+      'id': animal.id.isEmpty ? gerarNovoId() : animal.id,
+      ..._dados(animal),
+    });
+  }
+
+  @override
+  Future<void> atualizarAnimal(PetModel animal) async {
+    await _api.solicitar(_caminho(animal.id), metodo: 'PUT', corpo: _dados(animal));
+  }
+
+  @override
+  Future<void> marcarComoAdotado(String id, bool adotado) async {
+    await _api.solicitar('${_caminho(id)}/adocao',
+        metodo: 'PATCH', corpo: {'adotado': adotado});
+  }
+
+  @override
+  Future<void> excluirAnimal(String id) async {
+    await _api.solicitar(_caminho(id), metodo: 'DELETE');
+  }
+
+  @override
+  String gerarNovoId() => FirebaseFirestore.instance.collection('animais').doc().id;
+
+  String _caminho(String id) => '/animais/${Uri.encodeComponent(id)}';
+
+  Map<String, dynamic> _dados(PetModel pet) => {
+    'nome': pet.nome, 'especie': pet.especie, 'statusSaude': pet.statusSaude,
+    'idade': pet.idade, 'porte': pet.porte, 'genero': pet.genero, 'raca': pet.raca,
+    'descricao': pet.descricao, 'localizacao': pet.localizacao,
+    'fotoUrl': pet.fotoUrl, 'fotos': pet.fotos,
+  };
+}

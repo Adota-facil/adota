@@ -2,6 +2,7 @@ import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/controllers/home_controller.dart';
 import 'package:adota_facil/controllers/notificacao_controller.dart';
 import 'package:adota_facil/firebase_options.dart';
+import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
 import 'package:adota_facil/models/repositories/auth_repository.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
@@ -31,7 +32,9 @@ void main() async {
     }
     await FirebaseAuth.instance.useAuthEmulator(adotaHostEmuladores, 9099);
     FirebaseFirestore.instance.useFirestoreEmulator(adotaHostEmuladores, 8080);
-    await FirebaseStorage.instance.useStorageEmulator(adotaHostEmuladores, 9199);
+    if (!adotaApiPython) {
+      await FirebaseStorage.instance.useStorageEmulator(adotaHostEmuladores, 9199);
+    }
   } else {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
@@ -54,7 +57,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => NotificacaoController()),
         ChangeNotifierProvider(
           create: (context) => HomeController(
-            animais ?? AnimalRepositoryImpl(),
+            animais ?? repositorioDeAnimais(),
             armazenamento ?? ArmazenamentoFirebaseStorage(),
             analytics ?? FirebaseAnalyticsService(),
             aoAtualizarAnimais:

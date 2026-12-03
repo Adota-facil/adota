@@ -1,4 +1,5 @@
 import 'package:adota_facil/models/pet_model.dart';
+import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
 
 String normalizarPesquisa(String valor) {
@@ -27,7 +28,7 @@ class FiltroPesquisaAnimal {
 
 class PesquisaAnimalRepository {
   final AnimalPaginadoRepository _repository;
-  PesquisaAnimalRepository({AnimalPaginadoRepository? repository}) : _repository = repository ?? AnimalRepositoryImpl();
+  PesquisaAnimalRepository({AnimalPaginadoRepository? repository}) : _repository = repository ?? repositorioPaginadoDeAnimais();
 
   Future<PaginaAnimais> pesquisar(FiltroPesquisaAnimal filtro, {Object? cursor}) async {
     final resultados = <PetModel>[];

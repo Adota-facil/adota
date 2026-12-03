@@ -1,0 +1,6 @@
+.env
+.env.*
+.venv/
+.pytest_cache/
+media-demo/
+*service-account*.json

@@ -1,0 +1,76 @@
+import io
+import os
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from firebase_admin import auth
+from PIL import Image
+
+from adota.main import app, firebase
+
+pytestmark = pytest.mark.skipif(os.environ.get("ADOTA_INTEGRACAO") != "1", reason="Exige emuladores Firebase locais.")
+
+
+def entrar(perfil, admin=False):
+    projeto = firebase()
+    assert projeto.demo
+    senha = "apenas-no-emulador-2026!"
+    conta = auth.create_user(email=f"{uuid4().hex}@example.test", password=senha, app=projeto.app)
+    if admin:
+        auth.set_custom_user_claims(conta.uid, {"admin": True}, app=projeto.app)
+    projeto.db.collection("usuarios").document(conta.uid).set(perfil)
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    resposta = httpx.post(
+        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword",
+        params={"key": "fake-api-key"},
+        json={"email": conta.email, "password": senha, "returnSecureToken": True},
+    )
+    resposta.raise_for_status()
+    return conta.uid, {"Authorization": "Bearer " + resposta.json()["idToken"]}
+
+
+def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
+    projeto = firebase()
+    assert projeto.demo
+    monkeypatch.setenv("ADOTA_MEDIA_DEMO", str(tmp_path))
+    tutor, cabecalho = entrar({"nome": "Tutor", "tipo": "anunciante", "telefone": "87912345678"})
+    _, outro = entrar({"nome": "Outro tutor", "tipo": "anunciante"})
+    _, admin = entrar({"nome": "Admin", "tipo": "adotante"}, admin=True)
+    animal = uuid4().hex
+    foto = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(foto, format="JPEG")
+
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        upload = cliente.post("/fotos", params={"animal": animal}, headers=cabecalho, content=foto.getvalue())
+        assert upload.status_code == 200, upload.text
+        midia = upload.json()
+        dados = {"id": animal, "nome": "Lua", "especie": "Gato", "fotoUrl": midia["url"], "fotos": [midia["url"]]}
+        assert cliente.post("/animais", headers=outro, json=dados).status_code == 400
+        resposta = cliente.post("/animais", headers=cabecalho, json=dados)
+        assert resposta.status_code == 200, resposta.text
+        assert cliente.get("/animais", params={"anunciante": tutor}).json()["itens"][0]["id"] == animal
+        assert cliente.get(f"/midias/{midia['id']}").status_code == 200
+        assert cliente.delete(f"/fotos/{midia['id']}", headers=cabecalho).status_code == 409
+        assert cliente.get(f"/animais/{animal}/contato", headers=outro).json()["telefone"] == "5587912345678"
+        assert cliente.patch(f"/animais/{animal}/adocao", headers=outro, json={"adotado": True}).status_code == 403
+        assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": True}).status_code == 200
+        assert cliente.get(f"/animais/{animal}/contato", headers=outro).status_code == 404
+        assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": False}).status_code == 200
+        resposta = cliente.get("/dashboard/resumo", headers=admin)
+        assert resposta.status_code == 200, resposta.text
+        transicoes = resposta.json()["transicoes"][-1]
+        assert transicoes["adocoes"] >= 1 and transicoes["reaberturas"] >= 1
+        assert cliente.get("/admin/usuarios", headers=admin).status_code == 200
+        assert cliente.post(f"/admin/usuarios/{tutor}/bloquear", headers=admin, json={"motivo": "Teste de moderação"}).status_code == 200
+        assert cliente.get(f"/animais/{animal}/contato", headers=cabecalho).status_code in (401, 403)
+        assert cliente.post(f"/admin/usuarios/{tutor}/desbloquear", headers=admin, json={"motivo": "Teste de liberação"}).status_code == 200
+        assert cliente.post(f"/admin/animais/{animal}/arquivar", headers=admin, json={"motivo": "Teste de moderação"}).status_code == 200
+
+        uid_exclusao, sessao = entrar({"nome": "Conta de teste", "tipo": "adotante"})
+        foto_perfil = cliente.post("/fotos", content=foto.getvalue(), headers=sessao).json()
+        apagou = cliente.post("/contas/excluir", headers=sessao)
+        assert apagou.status_code == 200, apagou.text
+        assert not projeto.db.collection("usuarios").document(uid_exclusao).get().exists
+        assert cliente.get(f"/midias/{foto_perfil['id']}").status_code == 404

@@ -1,4 +1,5 @@
 import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -113,6 +114,15 @@ class AuthRepositoryImpl implements AuthRepository {
     } else {
       throw FirebaseAuthException(code: 'operation-not-allowed');
     }
-    await usuario.delete();
+    if (adotaApiPython) {
+      await const AdotaApiService().solicitar(
+        '/contas/excluir',
+        metodo: 'POST',
+        renovarToken: true,
+      );
+      await _auth.signOut();
+    } else {
+      await usuario.delete();
+    }
   }
 }

@@ -1,7 +1,7 @@
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/controllers/meus_anuncios_controller.dart';
 import 'package:adota_facil/models/pet_model.dart';
-import 'package:adota_facil/models/repositories/animal_repository.dart';
+import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -23,7 +23,7 @@ class _MeusAnunciosViewState extends State<MeusAnunciosView> {
     super.initState();
     _controller = MeusAnunciosController(
       context.read<AuthController>(),
-      AnimalRepositoryImpl(),
+      repositorioDeAnimais(),
     );
     _controller.addListener(_aoMudar);
   }

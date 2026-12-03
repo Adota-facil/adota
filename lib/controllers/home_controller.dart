@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/controllers/home_controller_interfaces.dart';
 import 'package:adota_facil/models/pet_model.dart';
@@ -121,6 +122,15 @@ class HomeController extends ChangeNotifier
 
   @override
   Future<bool> cadastrarAnimal(PetModel animal, {File? arquivoFoto}) async {
+    if (adotaApiPython && arquivoFoto != null) {
+      try {
+        return await salvarComFotos(animal, [await arquivoFoto.readAsBytes()]);
+      } on FileSystemException {
+        _erro = _erroCadastrarAnimal;
+        notifyListeners();
+        return false;
+      }
+    }
     _salvando = true;
     notifyListeners();
     try {

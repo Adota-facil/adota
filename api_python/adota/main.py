@@ -1,0 +1,217 @@
+import logging
+import os
+from datetime import date, datetime, timezone
+from functools import lru_cache
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Path, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.middleware.cors import CORSMiddleware
+
+from .infra import Firebase
+from .media import LIMITE_FOTO, Fotos
+from .repositorios import Repositorio
+from .schemas import Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
+from .servicos import contato, definir_bloqueio, excluir_conta, indicadores
+
+app = FastAPI(title="API do Adota Fácil", version="1.0.0")
+logger = logging.getLogger(__name__)
+origens = [origem.strip() for origem in os.environ.get("ADOTA_CORS_ORIGINS", "").split(",") if origem.strip()]
+if origens:
+    app.add_middleware(CORSMiddleware, allow_origins=origens,
+                       allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+                       allow_headers=["Authorization", "Content-Type"])
+
+bearer = HTTPBearer(auto_error=False)
+IdRota = Annotated[Identificador, Path()]
+IdFoto = Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")]
+
+
+@lru_cache
+def firebase():
+    return Firebase()
+
+
+@lru_cache
+def repositorio():
+    return Repositorio(firebase().db)
+
+
+def midias(repo=Depends(repositorio), projeto=Depends(firebase)):
+    return Fotos(repo, projeto.demo)
+
+
+def token(credencial: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)], projeto=Depends(firebase)):
+    if not credencial or credencial.scheme.lower() != "bearer":
+        raise ErroAdota(401, "Autenticação necessária.")
+    return projeto.verificar(credencial.credentials)
+
+
+def usuario(claims=Depends(token), repo=Depends(repositorio)):
+    perfil = repo.perfil(claims["uid"])
+    if perfil.get("bloqueado") is True or perfil.get("exclusaoPendente") is True:
+        raise ErroAdota(403, "Conta indisponível.")
+    return claims
+
+
+def administrador(claims=Depends(usuario)):
+    if claims.get("admin") is not True:
+        raise ErroAdota(403, "Acesso administrativo necessário.")
+    return claims
+
+
+@app.exception_handler(ErroAdota)
+def erro_adota(request, erro):
+    return JSONResponse(status_code=erro.status, content={"erro": erro.mensagem},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.exception_handler(RequestValidationError)
+def entrada_invalida(request, erro):
+    return JSONResponse(status_code=422, content={"erro": "Dados de entrada inválidos."})
+
+
+@app.exception_handler(Exception)
+def erro_inesperado(request, erro):
+    logger.error("Falha ao processar operação: %s", type(erro).__name__)
+    return JSONResponse(status_code=503, content={"erro": "Serviço temporariamente indisponível."})
+
+
+@app.middleware("http")
+async def sem_cache(request, call_next):
+    resposta = await call_next(request)
+    if not request.url.path.startswith("/midias/"):
+        resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/animais")
+def listar_animais(categoria: Annotated[str | None, Query(max_length=120)] = None,
+                   cursor: Annotated[Identificador | None, Query()] = None,
+                   anunciante: Annotated[Identificador | None, Query()] = None,
+                   repo=Depends(repositorio)):
+    if categoria and anunciante:
+        raise ErroAdota(400, "Use um filtro por vez.")
+    return repo.listar_animais(categoria, cursor, anunciante)
+
+
+@app.get("/animais/{id_animal}")
+def detalhar(id_animal: IdRota, repo=Depends(repositorio)):
+    return repo.animal(id_animal)
+
+
+@app.get("/animais/{id_animal}/contato")
+def contato_anunciante(id_animal: IdRota, _=Depends(usuario), repo=Depends(repositorio)):
+    return contato(repo, id_animal)
+
+
+@app.post("/animais")
+def cadastrar(dados: AnimalNovo, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    repo.alterar_animal(pessoa["uid"], dados.id, "criar", dados.model_dump(exclude={"id"}))
+    return {"status": "ok", "id": dados.id}
+
+
+@app.put("/animais/{id_animal}")
+def editar(id_animal: IdRota, dados: AnimalDados, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    repo.alterar_animal(pessoa["uid"], id_animal, "editar", dados.model_dump())
+    return {"status": "ok"}
+
+
+@app.patch("/animais/{id_animal}/adocao")
+def registrar_adocao(id_animal: IdRota, dados: Adocao, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    repo.alterar_animal(pessoa["uid"], id_animal, "adocao", dados.model_dump())
+    return {"status": "ok"}
+
+
+@app.delete("/animais/{id_animal}")
+def arquivar(id_animal: IdRota, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    repo.alterar_animal(pessoa["uid"], id_animal, "arquivar")
+    return {"status": "ok"}
+
+
+@app.get("/dashboard/resumo")
+def resumo(inicio: date | None = None, fim: date | None = None,
+           especie: Annotated[str | None, Query(max_length=120)] = None,
+           localizacao: Annotated[str | None, Query(max_length=120)] = None,
+           _=Depends(administrador), repo=Depends(repositorio)):
+    return indicadores(*repo.dados_indicadores(), inicio, fim, especie, localizacao)
+
+
+@app.get("/admin/{grupo}")
+def registros(grupo: GrupoAdmin, cursor: Annotated[Identificador | None, Query()] = None,
+              _=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    resultado = repo.listar_admin(grupo.value, cursor)
+    if grupo is GrupoAdmin.usuarios and resultado["itens"]:
+        contas = {u.uid: u for u in projeto.contas([r["id"] for r in resultado["itens"]])}
+        for entrada in resultado["itens"]:
+            conta = contas.get(entrada["id"])
+            entrada.update(
+                bloqueado=entrada.get("bloqueado") is True or bool(conta and conta.disabled),
+                administrador=bool(conta and (conta.custom_claims or {}).get("admin") is True),
+                contaInexistente=conta is None,
+            )
+    return resultado
+
+
+@app.post("/admin/usuarios/{uid}/{acao}")
+def moderar_usuario(uid: IdRota, acao: Annotated[str, Path(pattern="^(bloquear|desbloquear)$")],
+                    dados: Motivo, operador=Depends(administrador),
+                    repo=Depends(repositorio), projeto=Depends(firebase)):
+    definir_bloqueio(repo, projeto, operador["uid"], uid, acao == "bloquear", dados.motivo)
+    return {"status": "ok"}
+
+
+@app.post("/admin/animais/{id_animal}/arquivar")
+def moderar_pet(id_animal: IdRota, dados: Motivo, operador=Depends(administrador), repo=Depends(repositorio)):
+    repo.alterar_animal(operador["uid"], id_animal, "moderar", motivo=dados.motivo)
+    return {"status": "ok"}
+
+
+@app.post("/admin/denuncias/{id_denuncia}/resolver")
+def moderar_denuncia(id_denuncia: IdRota, dados: Motivo, operador=Depends(administrador), repo=Depends(repositorio)):
+    repo.resolver_denuncia(operador["uid"], id_denuncia, dados.motivo)
+    return {"status": "ok"}
+
+
+@app.post("/fotos")
+async def enviar_foto(request: Request, animal: Annotated[Identificador | None, Query()] = None,
+                      pessoa=Depends(usuario), fotos=Depends(midias)):
+    dados = bytearray()
+    async for parte in request.stream():
+        if len(dados) + len(parte) > LIMITE_FOTO:
+            raise ErroAdota(413, "A foto deve ter até 5 MB.")
+        dados.extend(parte)
+    origem = os.environ.get("ADOTA_DEMO_MEDIA_URL", "http://10.0.2.2:8000").rstrip("/")
+    return await run_in_threadpool(fotos.enviar, pessoa["uid"], animal, bytes(dados), origem)
+
+
+@app.delete("/fotos/{id_foto}")
+def descartar_foto(id_foto: IdFoto, pessoa=Depends(usuario), fotos=Depends(midias)):
+    fotos.descartar(pessoa["uid"], id_foto)
+    return {"status": "ok"}
+
+
+@app.get("/midias/{id_foto}", include_in_schema=False)
+def ler_midia_demo(id_foto: IdFoto, fotos=Depends(midias)):
+    arquivo = fotos.pasta / f"{id_foto}.jpg"
+    if not fotos.demo or not arquivo.is_file():
+        raise ErroAdota(404, "Foto indisponível.")
+    return FileResponse(arquivo, media_type="image/jpeg")
+
+
+@app.post("/contas/excluir")
+def remover_conta(pessoa=Depends(token), repo=Depends(repositorio), fotos=Depends(midias), projeto=Depends(firebase)):
+    agora = datetime.now(timezone.utc).timestamp()
+    autenticacao = pessoa.get("auth_time")
+    if not isinstance(autenticacao, (int, float)) or not 0 <= agora - autenticacao <= 300:
+        raise ErroAdota(401, "Confirme sua identidade novamente.")
+    excluir_conta(repo, fotos, projeto, pessoa["uid"])
+    return {"status": "ok"}
