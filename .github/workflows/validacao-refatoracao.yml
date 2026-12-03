@@ -26,7 +26,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npx firebase emulators:exec --project demo-adota-facil --config ../firebase.json --only firestore,storage "npm run test:rules"
+      - run: functions/node_modules/.bin/firebase emulators:exec --project demo-adota-facil --config firebase.json --only firestore,storage "npm --prefix functions run test:rules"
+        working-directory: .
   flutter:
     runs-on: ubuntu-latest
     steps:
