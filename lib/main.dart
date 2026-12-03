@@ -7,6 +7,8 @@ import 'package:adota_facil/models/repositories/auth_repository.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/services/armazenamento_firebase_storage.dart';
 import 'package:adota_facil/services/firebase_analytics_service.dart';
+import 'package:adota_facil/services/analytics_service.dart';
+import 'package:adota_facil/services/estrategia_armazenamento_foto.dart';
 import 'package:adota_facil/view/widgets/base_page_widget.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +21,13 @@ void main() async {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final AnimalRepository? animais;
+  final AuthRepository? autenticacao;
+  final UsuarioRepository? usuarios;
+  final AnalyticsService? analytics;
+  final EstrategiaArmazenamentoFoto? armazenamento;
+
+  const MyApp({super.key, this.animais, this.autenticacao, this.usuarios, this.analytics, this.armazenamento});
 
   @override
   Widget build(BuildContext context) {
@@ -28,17 +36,17 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => NotificacaoController()),
         ChangeNotifierProvider(
           create: (context) => HomeController(
-            AnimalRepositoryImpl(),
-            ArmazenamentoFirebaseStorage(),
-            FirebaseAnalyticsService(),
+            animais ?? AnimalRepositoryImpl(),
+            armazenamento ?? ArmazenamentoFirebaseStorage(),
+            analytics ?? FirebaseAnalyticsService(),
             aoAtualizarAnimais:
                 context.read<NotificacaoController>().atualizarPets,
           )..carregarAnimais(),
         ),
         ChangeNotifierProvider(
           create: (_) => AuthController(
-            AuthRepositoryImpl(),
-            UsuarioRepositoryImpl(),
+            autenticacao ?? AuthRepositoryImpl(),
+            usuarios ?? UsuarioRepositoryImpl(),
           ),
         ),
       ],
