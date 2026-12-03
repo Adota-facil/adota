@@ -20,7 +20,7 @@ function criarApi({getAuth,getFirestore,administrar}) {
       const dono = pet.data()?.anuncianteId;
       if (!pet.exists || pet.data()?.adotado === true || !dono) return res.status(404).json({erro:'Animal indisponível'});
       const perfil = (await db.collection('usuarios').doc(dono).get()).data();
-      if (!perfil || !['anunciante','ambos'].includes(perfil.tipo)) return res.status(404).json({erro:'Contato indisponível'});
+      if (!perfil || perfil.bloqueado === true || !['anunciante','ambos'].includes(perfil.tipo)) return res.status(404).json({erro:'Contato indisponível'});
       let telefone = String(perfil.telefone || '').replace(/\D/g,'');
       if (telefone.length === 10 || telefone.length === 11) telefone = '55' + telefone;
       if (!/^55[1-9]\d{9,10}$/.test(telefone)) return res.status(404).json({erro:'Contato indisponível'});
