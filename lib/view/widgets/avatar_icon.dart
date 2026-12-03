@@ -86,8 +86,8 @@ class _AvatarButtonState extends State<AvatarButton> {
                           ),
                         )
                       : PetImageWidget(
-                          fotoBase64: usuario?.fotoBase64 ?? '',
-                          fotoUrl: usuario?.fotoUrl ?? '',
+                          fotoBase64: usuario.fotoBase64,
+                          fotoUrl: usuario.fotoUrl,
                           fit: BoxFit.cover,
                         ),
                 ),

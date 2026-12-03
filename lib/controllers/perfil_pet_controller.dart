@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:adota_facil/models/pet_model.dart';
 
@@ -15,7 +16,7 @@ class PerfilPetController extends ChangeNotifier {
       nomeAnunciante = pet.usuarioNome;
     }
 
-    if (pet.anuncianteId.isNotEmpty) {
+    if (FirebaseAuth.instance.currentUser?.uid == pet.anuncianteId) {
       try {
         final docUsuario = await FirebaseFirestore.instance
             .collection('usuarios')

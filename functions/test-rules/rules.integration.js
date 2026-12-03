@@ -1,7 +1,8 @@
+const assert = require('node:assert/strict');
 const {before,after,beforeEach,test} = require('node:test');
 const {readFileSync} = require('node:fs');
 const {initializeTestEnvironment,assertFails,assertSucceeds} = require('@firebase/rules-unit-testing');
-const {doc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp,getDoc,Timestamp} = require('firebase/firestore');
+const {doc,setDoc,updateDoc,deleteDoc,deleteField,writeBatch,serverTimestamp,getDoc,Timestamp} = require('firebase/firestore');
 const {ref,uploadBytes} = require('firebase/storage');
 let env;
 const animal = {anuncianteId:'dono',nome:'Boby',especie:'Cachorro',adotado:false,criadoEm:Timestamp.fromMillis(1000)};
@@ -40,7 +41,13 @@ test('somente proprietario registra adocao com data real',async()=>{
   const dono=env.authenticatedContext('dono').firestore();
   await assertFails(updateDoc(doc(outro,'animais','pet'),{adotado:true,adotadoEm:serverTimestamp()}));
   await assertFails(updateDoc(doc(dono,'animais','pet'),{adotado:true,adotadoEm:Timestamp.fromMillis(42)}));
-  await assertSucceeds(updateDoc(doc(dono,'animais','pet'),{adotado:true,adotadoEm:serverTimestamp()}));
+  const pet=doc(dono,'animais','pet');
+  await assertSucceeds(updateDoc(pet,{adotado:true,adotadoEm:serverTimestamp()}));
+  await assertFails(updateDoc(pet,{adotado:false}));
+  await assertSucceeds(updateDoc(pet,{adotado:false,adotadoEm:deleteField(),atualizadoEm:serverTimestamp()}));
+  const reaberto=(await getDoc(pet)).data();
+  assert.equal(reaberto.adotado,false);
+  assert.equal(Object.hasOwn(reaberto,'adotadoEm'),false);
 });
 test('remocao exige arquivamento atomico',async()=>{
   const db=env.authenticatedContext('dono').firestore();
@@ -56,4 +63,16 @@ test('storage restringe upload ao proprietario',async()=>{
   const outro=env.authenticatedContext('outro').storage();
   await assertFails(uploadBytes(ref(outro,'pets/dono/pet/foto.jpg'),bytes,{contentType:'image/jpeg'}));
   await assertSucceeds(uploadBytes(ref(dono,'pets/dono/pet/foto.jpg'),bytes,{contentType:'image/jpeg'}));
+});
+
+test('gravações do catálogo público aceitam apenas campos do anúncio',async()=>{
+  const db=env.authenticatedContext('dono').firestore();
+  const novo={...animal,criadoEm:serverTimestamp()};
+  await assertFails(setDoc(doc(db,'animais','novo'),{...novo,telefone:'contato privado'}));
+  await assertSucceeds(setDoc(doc(db,'animais','novo'),novo));
+  await assertFails(updateDoc(doc(db,'animais','pet'),{email:'dono@example.test'}));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await updateDoc(doc(ctx.firestore(),'animais','pet'),{campoLegado:true});
+  });
+  await assertSucceeds(updateDoc(doc(db,'animais','pet'),{nome:'Nome atualizado'}));
 });

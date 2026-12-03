@@ -34,9 +34,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function camposAnuncio() {
+      return ['nome', 'especie', 'statusSaude', 'idade', 'porte', 'genero',
+          'fotoUrl', 'adotado', 'criadoEm', 'adotadoEm', 'atualizadoEm', 'raca',
+          'descricao', 'localizacao', 'anuncianteId', 'usuarioNome', 'fotos',
+          'fotoBase64', 'fotosBase64'];
+    }
+
     match /animais/{animalId} {
       allow read: if true;
       allow create: if anunciante()
+          && request.resource.data.keys().hasOnly(camposAnuncio())
           && request.resource.data.anuncianteId == request.auth.uid
           && !exists(/databases/$(database)/documents/animaisArquivados/$(animalId))
           && request.resource.data.adotado == false
@@ -45,6 +53,7 @@ service cloud.firestore {
       allow update: if autenticado()
           && resource.data.anuncianteId == request.auth.uid
           && request.resource.data.anuncianteId == resource.data.anuncianteId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposAnuncio())
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['criadoEm'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['adotado','adotadoEm'])
               || (request.resource.data.adotado is bool && request.resource.data.adotado != resource.data.get('adotado', false)

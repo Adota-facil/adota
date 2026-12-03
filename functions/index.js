@@ -5,7 +5,8 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { criarApi } = require('./api');
 const { documentacao } = require('./docs');
 const { administrar } = require('./admin');
-initializeApp();
+const demo = process.env.FUNCTIONS_EMULATOR === 'true' && process.env.GCLOUD_PROJECT === 'demo-adota-facil';
+initializeApp(demo ? {storageBucket:'demo-adota-facil.appspot.com'} : undefined);
 
 const handler = criarApi({getAuth,getFirestore,administrar});
 exports.api = onRequest({ region: 'southamerica-east1', cors: true, maxInstances: 5 }, (req,res) => documentacao(req,res) ? undefined : handler(req,res));

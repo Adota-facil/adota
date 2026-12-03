@@ -1,3 +1,4 @@
+import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -49,6 +50,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<UserCredential> loginComGoogle() async {
+    if (adotaEmuladores) {
+      throw FirebaseAuthException(code: 'operation-not-allowed');
+    }
     final provedor = GoogleAuthProvider();
     if (kIsWeb) {
       return _auth.signInWithPopup(provedor);

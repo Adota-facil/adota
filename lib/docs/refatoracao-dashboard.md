@@ -7,7 +7,7 @@ Branch: `feature/refatoracao-dashboard`. Nenhum merge ou deploy faz parte desta 
 Flutter / Dart + Provider → controllers → repositories e services → Firebase.
 O dashboard e os controles administrativos utilizam a API REST própria em
 `functions/`, com Firebase Cloud Functions (Node.js 22, JavaScript), Firebase Admin SDK,
-Firestore e Firebase Authentication. A API valida o ID token e a claim `admin`.
+Firestore e Firebase Authentication. A API valida o ID token, o bloqueio do perfil e a claim `admin` para rotas administrativas. Os controllers de autenticação e catálogo recebem interfaces de repositório. Alguns controllers e serviços ainda usam os SDKs Firebase diretamente, como a leitura das avaliações no perfil do pet.
 O WhatsApp consulta apenas o contato do anunciante de um animal disponível.
 
 ## Execução e testes
@@ -79,6 +79,18 @@ flutter build apk --debug --dart-define=ADOTA_EMULADORES=true
 
 Em PowerShell, substitua `cp` por `Copy-Item`. Use a configuração de demonstração apenas nessa cópia. A análise estática e os testes de widget rodam antes da compilação no CI. A integração faz chamadas HTTP à API emulada, testa a autenticação e executa uma simulação da migração com uma foto sintética.
 
+## Modelo de dados e privacidade
+
+| Coleção | Finalidade e acesso |
+| --- | --- |
+| `usuarios` | Perfil privado, com leitura e edição pelo titular dentro das regras. Funções administrativas retornam campos selecionados. |
+| `animais` | Anúncios públicos incluindo os dados publicados no anúncio. O proprietário controla criação, edição e adoção. |
+| `animaisArquivados` e `historicoAdocoes` | Arquivos e transições usados na moderação e nos indicadores. O histórico de transições usa espécie, ação e data. |
+| `solicitacoesAdocao` | Documentos das partes envolvidas. O repositório existe, e a integração da jornada completa com a interface precisa ser verificada. |
+| `avaliacoes`, `denuncias` e `auditoriaAdmin` | Avaliações públicas. Denúncias e auditoria administrativas. |
+
+O telefone é entregue pelo endpoint autenticado de contato para um anúncio disponível. O perfil privado não é lido por terceiros no Firestore. Antes de publicar, revise a exposição do nome e do contato e informe ao anunciante quais dados serão divulgados. Defina finalidade, base legal e prazo de retenção para perfis, avaliações, denúncias, logs e backups. Valide a resposta a solicitações de titulares e a conclusão da limpeza após exclusão em homologação. Consulte o [guia da ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes).
+
 ## Indicadores e dados
 
 O dashboard soma anúncios ativos e arquivados; não conta os arquivados sem adoção como disponíveis.
@@ -98,8 +110,7 @@ Fotos legadas em Base64 permanecem legíveis, e imagens existentes não foram mi
 O cadastro inicial também envia novas fotos ao Storage. O script de migração abaixo começa em modo somente leitura e exige confirmação explícita para gravar. Registros mistos e arquivados exigem revisão manual.
 Notificações de novos anúncios usam FCM com adesão opcional no Android/iOS. É necessário validar
 permissões e configuração APNs no iOS, e permissão de notificações no Android. Não há suporte push web nesta etapa.
-A exclusão autentica novamente o usuário antes de remover a conta; a limpeza subsequente depende
-da Cloud Function de exclusão instalada e deve ser validada em ambiente de teste.
+A exclusão autentica novamente o usuário antes de remover a conta. A Cloud Function remove os dados vinculados, preserva estatísticas sem o dono original e diferencia caminhos atuais e legados das imagens. Valide o gatilho na homologação e monitore falhas de limpeza.
 As regras novas e os gatilhos não devem ser publicados antes de validar a versão atualizada do app.
 O Storage usa consultas de autorização ao Firestore; confira o IAM exigido na implantação.
 

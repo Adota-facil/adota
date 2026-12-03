@@ -57,17 +57,25 @@ class AnalyticsTeste implements AnalyticsService {
   Future<void> logTelaVisualizada({required String nomeTela}) async {}
 }
 void main() {
-  testWidgets('app deve renderizar como visitante sem depender da rede', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.binding.setSurfaceSize(const Size(430, 932));
-    addTearDown(()=>tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MyApp(animais:CatalogoVazio(),autenticacao:AuthVisitante(),usuarios:FakeUsuarioRepository(),analytics:AnalyticsTeste(),armazenamento:ArmazenamentoBase64()));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds:500));
-    expect(find.byType(MyApp), findsOneWidget);
-    expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('Adote agora'), findsOneWidget);
-    expect(tester.takeException(),isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  }, timeout:const Timeout(Duration(seconds:30)));
+  for (final largura in [320.0, 430.0, 600.0]) {
+    testWidgets('visitante abre o app sem estouro em ${largura.toInt()} px', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(Size(largura, 932));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MyApp(
+        animais: CatalogoVazio(),
+        autenticacao: AuthVisitante(),
+        usuarios: FakeUsuarioRepository(),
+        analytics: AnalyticsTeste(),
+        armazenamento: ArmazenamentoBase64(),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(MyApp), findsOneWidget);
+      expect(find.byType(MaterialApp), findsOneWidget);
+      expect(find.text('Adote agora'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, timeout: const Timeout(Duration(seconds: 30)));
+  }
 }
