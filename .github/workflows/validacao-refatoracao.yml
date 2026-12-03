@@ -20,8 +20,13 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts
-      - run: node --check index.js && node --check admin.js
+      - run: node --check index.js && node --check admin.js && node --check api.js && node --check contas.js && node --check docs.js
       - run: npm test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npx firebase emulators:exec --project demo-adota-facil --config ../firebase.json --only firestore,storage "npm run test:rules"
   flutter:
     runs-on: ubuntu-latest
     steps:
