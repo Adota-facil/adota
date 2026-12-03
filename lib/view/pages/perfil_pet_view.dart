@@ -1,3 +1,4 @@
+import 'package:adota_facil/view/theme/pet_aparencia.dart';
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/controllers/perfil_pet_controller.dart';
 import 'package:adota_facil/models/pet_model.dart';
