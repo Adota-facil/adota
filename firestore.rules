@@ -3,7 +3,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function autenticado() {
-      return request.auth != null;
+      return request.auth != null && (!exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+          || get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('bloqueado', false) != true);
     }
 
     function proprio(uid) {
@@ -22,10 +23,10 @@ service cloud.firestore {
     match /usuarios/{usuarioId} {
       allow read: if proprio(usuarioId);
       allow create: if proprio(usuarioId)
-          && !request.resource.data.keys().hasAny(['admin', 'role', 'roles', 'permissoes'])
+          && !request.resource.data.keys().hasAny(['admin', 'role', 'roles', 'permissoes', 'bloqueado'])
           && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos'];
       allow update: if proprio(usuarioId)
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin', 'role', 'roles', 'permissoes'])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin', 'role', 'roles', 'permissoes', 'bloqueado'])
           && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos']
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
               || (request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email));
@@ -35,10 +36,19 @@ service cloud.firestore {
     match /animais/{animalId} {
       allow read: if true;
       allow create: if anunciante()
-          && request.resource.data.anuncianteId == request.auth.uid;
+          && request.resource.data.anuncianteId == request.auth.uid
+          && !exists(/databases/$(database)/documents/animaisArquivados/$(animalId))
+          && request.resource.data.adotado == false
+          && request.resource.data.criadoEm == request.time
+          && !request.resource.data.keys().hasAny(['adotadoEm']);
       allow update: if autenticado()
           && resource.data.anuncianteId == request.auth.uid
-          && request.resource.data.anuncianteId == resource.data.anuncianteId;
+          && request.resource.data.anuncianteId == resource.data.anuncianteId
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['criadoEm'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['adotado','adotadoEm'])
+              || (request.resource.data.adotado is bool && request.resource.data.adotado != resource.data.get('adotado', false)
+                  && ((request.resource.data.adotado == true && request.resource.data.adotadoEm == request.time)
+                      || (request.resource.data.adotado == false && !request.resource.data.keys().hasAny(['adotadoEm'])))));
       allow delete: if autenticado()
           && resource.data.anuncianteId == request.auth.uid
           && existsAfter(/databases/$(database)/documents/animaisArquivados/$(animalId));
@@ -86,13 +96,19 @@ service cloud.firestore {
 
     match /solicitacoesAdocao/{solicitacaoId} {
       allow create: if autenticado()
-          && request.resource.data.adotanteId == request.auth.uid;
+          && request.resource.data.adotanteId == request.auth.uid
+          && request.resource.data.status == 'pendente'
+          && request.resource.data.petId is string
+          && exists(/databases/$(database)/documents/animais/$(request.resource.data.petId))
+          && get(/databases/$(database)/documents/animais/$(request.resource.data.petId)).data.anuncianteId == request.resource.data.anuncianteId
+          && request.resource.data.anuncianteId != request.auth.uid;
       allow read: if autenticado()
           && (resource.data.adotanteId == request.auth.uid
               || resource.data.anuncianteId == request.auth.uid);
       allow update: if autenticado()
           && resource.data.anuncianteId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm'])
+          && request.resource.data.status in ['aprovada','recusada','cancelada','pendente'];
       allow delete: if autenticado()
           && resource.data.adotanteId == request.auth.uid;
     }
