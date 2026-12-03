@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:adota_facil/controllers/auth_controller.dart';
@@ -28,7 +27,6 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
   String _tipoAnunciante = 'Protetor Independente';
   bool _senhaVisivel = false;
   Uint8List? _fotoBytes;
-  String _fotoBase64 = '';
 
   static const _tiposAnunciante = ['Protetor Independente', 'ONG', 'Abrigo'];
 
@@ -77,11 +75,10 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
       MaterialPageRoute(builder: (_) => AjusteFoto(imageBytes: bytesOriginais)),
     );
 
-    if (bytesAjustados == null) return;
+    if (!mounted || bytesAjustados == null) return;
 
     setState(() {
       _fotoBytes = bytesAjustados;
-      _fotoBase64 = base64Encode(bytesAjustados);
     });
   }
 
@@ -100,11 +97,12 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
           : _telefoneController.text.trim(),
       estado: _estadoController.text.trim(),
       cidade: _cidadeController.text.trim(),
-      fotoBase64: _fotoBase64,
+      fotoBytes: _fotoBytes,
     );
 
     if (!mounted) return;
     if (sucesso) {
+      if (authController.erro != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authController.erro!)));
       Navigator.of(context)
         ..pop()
         ..pop();
