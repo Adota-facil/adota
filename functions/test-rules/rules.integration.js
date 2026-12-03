@@ -27,6 +27,10 @@ test('perfil privado e impossibilidade de autoatribuir admin ou desbloqueio',asy
   const outro=env.authenticatedContext('outro').firestore();
   await assertFails(getDoc(doc(outro,'usuarios','dono')));
   await assertFails(updateDoc(doc(outro,'usuarios','outro'),{admin:true}));
+  await assertFails(deleteDoc(doc(outro,'usuarios','outro')));
+  const novo=env.authenticatedContext('novo',{email:'novo@example.test'}).firestore();
+  await assertFails(setDoc(doc(novo,'usuarios','novo'),{tipo:'adotante',email:'falso@example.test'}));
+  await assertSucceeds(setDoc(doc(novo,'usuarios','novo'),{tipo:'adotante',email:'novo@example.test'}));
   await assertSucceeds(updateDoc(doc(outro,'usuarios','outro'),{nome:'Novo nome'}));
   const bloqueado=env.authenticatedContext('bloqueado').firestore();
   await assertFails(updateDoc(doc(bloqueado,'usuarios','bloqueado'),{bloqueado:false}));
