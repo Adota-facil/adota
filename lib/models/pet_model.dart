@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PetModel {
@@ -53,13 +52,6 @@ class PetModel {
   }) {
     return [if (castrado) 'Castrado', if (vacinado) 'Vacinado'].join(', ');
   }
-
-  bool get _ehFemea =>
-      genero.toLowerCase() == 'fêmea' || genero.toLowerCase() == 'femea';
-
-  IconData get iconeGenero => _ehFemea ? Icons.female : Icons.male;
-
-  Color get corGenero => _ehFemea ? Colors.pink : Colors.blue;
 
   List<String> get tagsSaude => statusSaude
       .split(',')
