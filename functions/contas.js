@@ -1,6 +1,5 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
-const { getAuth } = require('firebase-admin/auth');
 
 async function removerPorConsulta(db, colecao, campo, uid) {
   while (true) {
@@ -13,7 +12,7 @@ async function removerPorConsulta(db, colecao, campo, uid) {
 }
 
 function preservarEstatistica(a) {
-  const campos = ['especie','genero','statusSaude','adotado','criadoEm','adotadoEm','localizacao'];
+  const campos = ['especie','genero','statusSaude','adotado','criadoEm','adotadoEm'];
   return Object.fromEntries(campos.filter(c => a[c] !== undefined).map(c => [c,a[c]]));
 }
 
