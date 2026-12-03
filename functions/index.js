@@ -27,3 +27,12 @@ const { limparConta } = require('./contas');
 exports.limparContaExcluida = functionsV1.region('southamerica-east1').runWith({failurePolicy:true,timeoutSeconds:540}).auth.user().onDelete(async usuario => {
   await limparConta(usuario.uid);
 });
+
+const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { eventoAdocao } = require('./historico');
+exports.registrarHistoricoAdocao = onDocumentUpdated({document:'animais/{animalId}',region:'southamerica-east1',retry:true}, async event => {
+  const registro=eventoAdocao(event.data?.before.data(),event.data?.after.data(),event.id,event.time);
+  if(!registro)return;
+  // ID determinístico torna a execução idempotente mesmo quando o evento é reenviado.
+  await getFirestore().collection('historicoAdocoes').doc(registro.id).set(registro.dados);
+});
