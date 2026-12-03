@@ -28,10 +28,10 @@ Para testar as regras, utilize os emuladores do Firebase com o projeto fictício
 
 ```bash
 cd ..
-functions/node_modules/.bin/firebase emulators:exec --project demo-adota-facil --config firebase.json --only auth,firestore,storage "npm --prefix functions run test:rules"
+functions/node_modules/.bin/firebase emulators:exec --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions "npm --prefix functions run test:rules"
 ```
 
-Em Windows, use `npx --prefix functions firebase-tools` ou a CLI Firebase instalada.
+Em Windows, execute a partir da raiz com `npx --prefix functions firebase-tools emulators:exec --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions "npm --prefix functions run test:rules"`.
 O workflow `validacao-refatoracao.yml` testa apenas a branch de trabalho e não realiza deploy.
 
 ## API e acesso administrativo
@@ -59,10 +59,25 @@ Configure o endereço da função publicada no ambiente de teste:
 flutter run --dart-define=ADOTA_API_URL=https://REGIAO-PROJETO.cloudfunctions.net/api
 ```
 
-Em emulador Android, use a URL HTTP local do Functions Emulator com host 10.0.2.2
-e o projeto Firebase de teste. Para navegador ou desktop, localhost.
-Configure Auth, Firestore e Storage do ambiente de teste antes de executar;
-não aponte testes de integração para produção.
+### APK de teste no emulador Android
+
+Use Node.js 22, JDK 21 para a suíte de emuladores e uma versão do Flutter compatível com o `pubspec.yaml`. Abra um emulador Android no Android Studio e inicie o Firebase local na raiz do repositório.
+
+```bash
+npm --prefix functions install --ignore-scripts
+npx --prefix functions firebase-tools emulators:start --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions
+```
+
+Baixe `adota-facil-apk-debug` na seção Artifacts da execução aprovada do GitHub Actions. Instale o APK extraído no emulador Android. O app usa o projeto fictício `demo-adota-facil` e o endereço `10.0.2.2` para acessar Auth (9099), Firestore (8080), Storage (9199) e Functions (5001) na máquina do emulador. Use contas e dados sintéticos. O APK requer o emulador Android. A entrega de push e o login com Google exigem validação em um ambiente Firebase de homologação autorizado.
+
+Em uma cópia isolada do repositório, para gerar o mesmo APK localmente:
+
+```bash
+cp functions/test-fixtures/google-services.demo.json android/app/src/debug/google-services.json
+flutter build apk --debug --dart-define=ADOTA_EMULADORES=true
+```
+
+Em PowerShell, substitua `cp` por `Copy-Item`. Use a configuração de demonstração apenas nessa cópia. A análise estática e os testes de widget rodam antes da compilação no CI. A integração faz chamadas HTTP à API emulada, testa a autenticação e executa uma simulação da migração com uma foto sintética.
 
 ## Indicadores e dados
 
@@ -105,3 +120,16 @@ node scripts/migrar-fotos.js PROJETO BUCKET
 ```
 
 O comando acima apenas simula. Após revisar o resultado e obter autorização para o ambiente, use `--apply --confirm=PROJETO`. O script não sobrescreve alterações concorrentes. Não foi executado contra produção.
+
+## Backup, restauração e implantação
+
+1. Antes de uma implantação autorizada, confirme o projeto, a região, o plano, o bucket, o SHA revisado e os acessos de leitura e implantação. Registre quem aprova, executa e verifica.
+2. Trate Firestore, Authentication e Storage como conjuntos de backup separados. Para Firestore, avalie backups agendados ou exportação gerenciada e confirme plano e custo. Para Auth, planeje uma exportação protegida e confirme quais provedores, hashes de senha e claims precisam de validação na restauração. Para Storage, planeje a cópia dos objetos, nomes, tipos, metadados e referências de imagens.
+3. Restrinja o acesso ao material de backup, registre retenção e descarte, e armazene o código, regras, índices, configuração de implantação e inventário de funções versionados. Use o gerenciador de segredos para credenciais de serviço.
+4. Restaure primeiro em um projeto de homologação autorizado. Compare contagens e amostras, valide vínculos entre usuários e animais, abra fotos de teste, revise claims e regras e verifique a API e os fluxos de acesso.
+5. Confirme o ponto de recuperação disponível e o tempo de recuperação medido. Para reverter código ou regras, tenha o SHA anterior e a configuração correspondente. A recuperação de dados exige avaliação e autorização específicas para preservar alterações posteriores ao ponto restaurado.
+
+Referências oficiais: [backups do Firestore](https://firebase.google.com/docs/firestore/backups),
+[exportação de usuários](https://firebase.google.com/docs/cli/auth),
+[emuladores](https://firebase.google.com/docs/emulator-suite),
+[preços](https://firebase.google.com/pricing).

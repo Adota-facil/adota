@@ -1,12 +1,20 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { criarApi } = require('./api');
-const db = {collection:()=>({select:()=>({get:async()=>({docs:[]})})})};
+const db = {collection:(nome)=>({
+  select:()=>({get:async()=>({docs:[]})}),
+  doc:(uid)=>({get:async()=>{
+    assert.equal(nome,'usuarios');
+    if (uid === 'sem-firestore') throw new Error('indisponível');
+    return {data:()=>uid === 'bloqueado' ? {bloqueado:true} : undefined};
+  }}),
+})};
 const api = criarApi({
   getAuth:()=>({verifyIdToken:async(token,revogado)=>{
     assert.equal(revogado,true);
     if (token === 'invalido') throw Error('invalid');
-    return {uid:'teste',admin:token === 'admin'};
+    const uid = token.startsWith('bloqueado') ? 'bloqueado' : token;
+    return {uid,admin:['admin','bloqueado-admin'].includes(token)};
   }}),
   getFirestore:()=>db,
   administrar:async(_db,_uid,_path,_req,res)=>res.json({itens:[]}),
@@ -34,4 +42,14 @@ test('administrador consulta resumo e listagens',async()=>{
   assert.equal(r.status,200);
   assert.equal(r.body.totalAnimais,0);
   assert.equal((await chamar('/admin/usuarios','admin')).status,200);
+});
+
+test('bloqueio no Firestore vale para contato e token administrativo ainda válido', async () => {
+  assert.deepEqual(await chamar('/animais/pet/contato','bloqueado'),{
+    status:403,body:{erro:'Conta bloqueada'},
+  });
+  assert.equal((await chamar('/admin/usuarios','bloqueado-admin')).status,403);
+});
+test('falha na verificação do perfil interrompe o acesso ao contato', async () => {
+  assert.equal((await chamar('/animais/pet/contato','sem-firestore')).status,503);
 });

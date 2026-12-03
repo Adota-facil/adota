@@ -12,7 +12,20 @@ function criarApi({getAuth,getFirestore,administrar}) {
   try { usuario = await getAuth().verifyIdToken(token[1], true); }
   catch { return res.status(401).json({erro:'Token inválido'}); }
   const contato = /^\/animais\/([^/]{1,150})\/contato$/.exec(path);
-  if (contato && req.method === 'GET') {
+  const consultaContato = contato && req.method === 'GET';
+  if (!consultaContato && usuario.admin !== true) {
+    return res.status(403).json({erro:'Acesso administrativo necessário'});
+  }
+  try {
+    const perfil = await getFirestore().collection('usuarios').doc(usuario.uid).get();
+    if (perfil.data()?.bloqueado === true) {
+      return res.status(403).json({erro:'Conta bloqueada'});
+    }
+  } catch (erro) {
+    console.error('Falha ao verificar bloqueio', erro.code || 'unknown');
+    return res.status(503).json({erro:'Não foi possível verificar o acesso'});
+  }
+  if (consultaContato) {
     try {
       if (['.','..'].includes(contato[1])) return res.status(400).json({erro:'Identificador inválido'});
       const db = getFirestore();
@@ -27,7 +40,6 @@ function criarApi({getAuth,getFirestore,administrar}) {
       return res.json({telefone});
     } catch { return res.status(500).json({erro:'Não foi possível consultar contato'}); }
   }
-  if (usuario.admin !== true) return res.status(403).json({erro:'Acesso administrativo necessário'});
   if (path.startsWith('/admin/')) {
     try { return await administrar(getFirestore(), usuario.uid, path, req, res); }
     catch (e) { console.error('Falha administrativa', e.code || 'unknown'); return res.status(500).json({erro:'Falha administrativa'}); }

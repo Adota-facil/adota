@@ -1,3 +1,4 @@
+import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class PushService {
   static const _chave = 'push_novos_animais';
   static const _topico = 'novos_animais';
-  bool get disponivel => !kIsWeb && [TargetPlatform.android, TargetPlatform.iOS].contains(defaultTargetPlatform);
+  bool get disponivel => !adotaEmuladores && !kIsWeb && [TargetPlatform.android, TargetPlatform.iOS].contains(defaultTargetPlatform);
 
   Future<bool> ativo() async => (await SharedPreferences.getInstance()).getBool(_chave) ?? false;
 
