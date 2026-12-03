@@ -127,6 +127,10 @@ class _DashboardViewState extends State<DashboardView> {
                     _barra('Cadastros', m['cadastrados'] as num, (m['cadastrados'] as num) + (m['adotados'] as num), Colors.blue),
                     _barra('Adoções', m['adotados'] as num, (m['cadastrados'] as num) + (m['adotados'] as num), Colors.green),
                   ]))),
+                const Text('Histórico de transições (desde a ativação do registro)', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Text('Adoções e reaberturas registradas. Filtros de espécie e período se aplicam; localização não.'),
+                for (final m in (dados['transicoes'] as List? ?? []))
+                  ListTile(title: Text(m['mes'].toString()), subtitle: Text('Adoções: ${m['adocoes']} | Reaberturas: ${m['reaberturas']}')),
                 const Text('Localidades', style: TextStyle(fontWeight: FontWeight.bold)),
                 for (final item in (dados['localidades'] as Map? ?? {}).entries) ListTile(title: Text(item.key.toString()), trailing: Text(item.value.toString())),
                 const Text('Indicadores globais (sem filtros)', style: TextStyle(fontWeight: FontWeight.bold)),
