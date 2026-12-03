@@ -52,11 +52,11 @@ class _AdminRegistrosViewState extends State<AdminRegistrosView> {
   Widget _registro(Map<String,dynamic> item) {
     final titulo = item['nome'] ?? item['acao'] ?? 'Denúncia ${item['animalId']}';
     final campos = item.entries.where((e) => !['nome','id'].contains(e.key)).map((e) => '${e.key}: ${e.value ?? "-"}').join('\n');
-    final acao = widget.colecao == 'animais' ? 'arquivar' : widget.colecao == 'denuncias' && item['status'] == 'pendente' ? 'resolver' : null;
+    final acao = widget.colecao == 'animais' ? 'arquivar' : widget.colecao == 'denuncias' && item['status'] == 'pendente' ? 'resolver' : widget.colecao == 'usuarios' && item['administrador'] != true && item['contaInexistente'] != true ? (item['bloqueado'] == true ? 'desbloquear' : 'bloquear') : null;
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(titulo.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
       SelectableText('ID: ${item['id']}\n$campos'),
-      if (acao != null) OutlinedButton(onPressed: _carregando ? null : () => _acao(item, acao), child: Text(acao == 'arquivar' ? 'Arquivar anúncio' : 'Resolver denúncia')),
+      if (acao != null) OutlinedButton(onPressed: _carregando ? null : () => _acao(item, acao), child: Text({'arquivar':'Arquivar anúncio','resolver':'Resolver denúncia','bloquear':'Bloquear usuário','desbloquear':'Desbloquear usuário'}[acao] ?? acao)),
     ])));
   }
 
@@ -88,7 +88,7 @@ class _MotivoDialogState extends State<_MotivoDialog> {
   void dispose() { _motivo.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.acao == 'arquivar' ? 'Confirmar arquivamento' : 'Resolver denúncia'),
+    title: Text({'arquivar':'Confirmar arquivamento','resolver':'Resolver denúncia','bloquear':'Bloquear usuário','desbloquear':'Desbloquear usuário'}[widget.acao] ?? 'Confirmar ação'),
     content: Column(mainAxisSize: MainAxisSize.min, children: [
       if (widget.acao == 'arquivar') const Text('O anúncio deixará de aparecer ao público e será preservado no arquivo administrativo.'),
       TextField(controller: _motivo, maxLength: 500, maxLines: 3, decoration: const InputDecoration(labelText: 'Motivo da ação'), onChanged: (_) => setState(() {})),
