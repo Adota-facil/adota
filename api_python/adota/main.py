@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Path, Query, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -13,6 +13,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from .infra import Firebase
 from .media import LIMITE_FOTO, Fotos
+from .notificacoes import notificar_novo_animal
 from .repositorios import Repositorio
 from .schemas import Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
 from .servicos import contato, definir_bloqueio, excluir_conta, indicadores
@@ -82,6 +83,9 @@ def erro_inesperado(request, erro):
 
 @app.middleware("http")
 async def sem_cache(request, call_next):
+    if os.environ.get("ADOTA_SOMENTE_LEITURA") == "1" and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        return JSONResponse(status_code=503, content={"erro": "Homologação em modo somente leitura."},
+                            headers={"Cache-Control": "no-store"})
     resposta = await call_next(request)
     if not request.url.path.startswith("/midias/"):
         resposta.headers["Cache-Control"] = "no-store"
@@ -114,8 +118,10 @@ def contato_anunciante(id_animal: IdRota, _=Depends(usuario), repo=Depends(repos
 
 
 @app.post("/animais")
-def cadastrar(dados: AnimalNovo, pessoa=Depends(usuario), repo=Depends(repositorio)):
+def cadastrar(dados: AnimalNovo, tarefas: BackgroundTasks, pessoa=Depends(usuario),
+              repo=Depends(repositorio), projeto=Depends(firebase)):
     repo.alterar_animal(pessoa["uid"], dados.id, "criar", dados.model_dump(exclude={"id"}))
+    tarefas.add_task(notificar_novo_animal, projeto, dados.id)
     return {"status": "ok", "id": dados.id}
 
 
