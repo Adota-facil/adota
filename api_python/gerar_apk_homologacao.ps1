@@ -28,6 +28,19 @@ try {
         }
     }
     $origem = $endereco.GetLeftPart([UriPartial]::Authority)
+    try {
+        $saude = Invoke-RestMethod -Uri "$origem/health" -Method Get -TimeoutSec 120
+        if ($saude.status -ne 'ok') {
+            throw 'Resposta de saúde inesperada.'
+        }
+        $animais = Invoke-RestMethod -Uri "$origem/animais" -Method Get -TimeoutSec 90
+        if ($null -eq $animais -or $null -eq $animais.PSObject.Properties['itens'] -or
+            $animais.itens -isnot [System.Array]) {
+            throw 'Resposta da listagem de animais inválida.'
+        }
+    } catch {
+        throw 'API de homologação indisponível ou sem acesso à listagem do Firebase. Verifique o deploy, as credenciais e os logs antes de gerar o APK.'
+    }
     & $flutter.Source build apk --debug '--dart-define=ADOTA_API_PYTHON=true' "--dart-define=ADOTA_API_URL=$origem"
     if ($LASTEXITCODE -ne 0) {
         throw "O Flutter não gerou o APK. Código de saída: $LASTEXITCODE."
