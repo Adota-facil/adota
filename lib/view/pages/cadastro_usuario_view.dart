@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:adota_facil/controllers/auth_controller.dart';
+import 'package:adota_facil/services/celular_brasileiro.dart';
 import 'package:adota_facil/view/widgets/ajuste_foto_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -92,9 +93,7 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
       senha: _senhaController.text,
       tipo: _tipo,
       tipoAnunciante: _tipo == 'adotante' ? null : _tipoAnunciante,
-      telefone: _telefoneController.text.trim().isEmpty
-          ? null
-          : _telefoneController.text.trim(),
+      telefone: CelularBrasileiro.normalizar(_telefoneController.text),
       estado: _estadoController.text.trim(),
       cidade: _cidadeController.text.trim(),
       fotoBytes: _fotoBytes,
@@ -113,9 +112,10 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
   }
 
   Future<void> _cadastrarComGoogle() async {
-    if (_telefoneController.text.trim().isEmpty) {
+    final erroCelular = CelularBrasileiro.validar(_telefoneController.text);
+    if (erroCelular != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe seu telefone para continuar.')),
+        SnackBar(content: Text(erroCelular)),
       );
       return;
     }
@@ -124,9 +124,7 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
     final sucesso = await authController.loginComGoogle(
       tipo: _tipo,
       tipoAnunciante: _tipo == 'adotante' ? null : _tipoAnunciante,
-      telefone: _telefoneController.text.trim().isEmpty
-          ? null
-          : _telefoneController.text.trim(),
+      telefone: CelularBrasileiro.normalizar(_telefoneController.text),
       estado: _estadoController.text.trim(),
       cidade: _cidadeController.text.trim(),
     );
@@ -232,13 +230,14 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
               TextFormField(
                 controller: _telefoneController,
                 keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumberNational],
+                inputFormatters: const [MascaraCelularBrasileiro()],
                 decoration: const InputDecoration(
-                  labelText: 'Telefone',
+                  labelText: 'Celular (WhatsApp)',
+                  hintText: '(xx) xxxxx-xxxx',
                   border: OutlineInputBorder(),
                 ),
-                validator: (valor) => (valor == null || valor.trim().isEmpty)
-                    ? 'Informe seu telefone.'
-                    : null,
+                validator: (valor) => CelularBrasileiro.validar(valor),
               ),
               const SizedBox(height: 16),
               Row(

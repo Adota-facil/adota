@@ -1,4 +1,5 @@
 import 'package:adota_facil/models/usuario_model.dart';
+import 'package:adota_facil/services/celular_brasileiro.dart';
 import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 import 'package:flutter/material.dart';
 
@@ -25,7 +26,9 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
     _repository = widget.repositorio ?? EdicaoPerfilRepository();
     final u = widget.usuario;
     _nome = TextEditingController(text: u.nome);
-    _telefone = TextEditingController(text: u.telefone ?? '');
+    final telefone = u.telefone ?? '';
+    _telefone = TextEditingController(text: CelularBrasileiro.valido(telefone)
+        ? CelularBrasileiro.formatar(telefone) : telefone);
     _estado = TextEditingController(text: u.estado);
     _cidade = TextEditingController(text: u.cidade);
     _email = TextEditingController(text: u.email);
@@ -47,7 +50,8 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
     if (_salvando || !_form.currentState!.validate()) return;
     setState(() => _salvando = true);
     try {
-      await _repository.salvar(uid: widget.usuario.id, nome: _nome.text, telefone: _telefone.text,
+      await _repository.salvar(uid: widget.usuario.id, nome: _nome.text, telefone: CelularBrasileiro.valido(_telefone.text)
+            ? CelularBrasileiro.normalizar(_telefone.text) : _telefone.text,
         estado: _estado.text, cidade: _cidade.text, tipo: _tipo, tipoAnunciante: _tipoAnunciante);
       if (!mounted) return;
       _mensagem('Perfil atualizado.');
@@ -103,7 +107,23 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
     appBar: AppBar(title: const Text('Editar perfil')),
     body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(20), children: [
       _campo('Nome completo', _nome, obrigatorio: true),
-      _campo('WhatsApp', _telefone, teclado: TextInputType.phone),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          controller: _telefone,
+          enabled: !_salvando,
+          keyboardType: TextInputType.phone,
+          autofillHints: const [AutofillHints.telephoneNumberNational],
+          inputFormatters: const [MascaraCelularBrasileiro()],
+          decoration: const InputDecoration(
+            labelText: 'WhatsApp',
+            hintText: '(xx) xxxxx-xxxx',
+            border: OutlineInputBorder(),
+          ),
+          validator: (valor) => valor == (widget.usuario.telefone ?? '')
+              ? null : CelularBrasileiro.validar(valor, obrigatorio: false),
+        ),
+      ),
       _campo('Estado (UF)', _estado),
       _campo('Cidade', _cidade),
       DropdownButtonFormField<String>(
