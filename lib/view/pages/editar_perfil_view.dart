@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 
 class EditarPerfilView extends StatefulWidget {
   final UsuarioModel usuario;
-  const EditarPerfilView({super.key, required this.usuario});
+  final EdicaoPerfilRepository? repositorio;
+  const EditarPerfilView({super.key, required this.usuario, this.repositorio});
   @override
   State<EditarPerfilView> createState() => _EditarPerfilViewState();
 }
 
 class _EditarPerfilViewState extends State<EditarPerfilView> {
   final _form = GlobalKey<FormState>();
-  final _repository = EdicaoPerfilRepository();
+  late final EdicaoPerfilRepository _repository;
   late final TextEditingController _nome, _telefone, _estado, _cidade, _email;
   late String _tipo;
   late String _tipoAnunciante;
@@ -21,6 +22,7 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repositorio ?? EdicaoPerfilRepository();
     final u = widget.usuario;
     _nome = TextEditingController(text: u.nome);
     _telefone = TextEditingController(text: u.telefone ?? '');
@@ -58,11 +60,21 @@ class _EditarPerfilViewState extends State<EditarPerfilView> {
   }
 
   Future<void> _alterarEmail() async {
+    if (_salvando) return;
+    final email = _email.text.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      _mensagem('Informe um e-mail válido.');
+      return;
+    }
+    if (email == widget.usuario.email) {
+      _mensagem('Informe um e-mail diferente do atual.');
+      return;
+    }
     final senha = await showDialog<String>(context: context, builder: (_) => const _ConfirmarSenha());
     if (!mounted || senha == null) return;
     setState(() => _salvando = true);
     try {
-      await _repository.solicitarEmail(_email.text, senha);
+      await _repository.solicitarEmail(email, senha);
       _mensagem('Confirme o link enviado ao novo e-mail e depois toque em Sincronizar e-mail.');
     } catch (_) {
       _mensagem('Não foi possível solicitar a alteração. Confira o e-mail, a senha e o método de login.');
