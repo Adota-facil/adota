@@ -163,6 +163,7 @@ def executar():
     parser.add_argument("--confirm")
     parser.add_argument("--backup", type=Path)
     parser.add_argument("--limit", type=int, default=100)
+    parser.add_argument("--after", help="Continuar após o último ID de documento informado")
     args = parser.parse_args()
     projeto = Firebase()
     if not 1 <= args.limit <= 500:
@@ -177,8 +178,13 @@ def executar():
     db = projeto.db
     totais = Counter()
     fd = os.open(args.backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    consulta = db.collection("animais").order_by("__name__").limit(args.limit)
+    if args.after:
+        consulta = consulta.start_after({"__name__": db.collection("animais").document(args.after)})
+    ultimo = None
     with os.fdopen(fd, "w", encoding="utf-8") as backup:
-        for doc in db.collection("animais").limit(args.limit).stream():
+        for doc in consulta.stream():
+            ultimo = doc.id
             try:
                 imagens = plano(doc.to_dict() or {})
                 if not imagens:
@@ -196,7 +202,7 @@ def executar():
             except Exception:
                 totais["revisao"] += 1
                 # Não apagar objetos em falhas ambíguas. Originais seguem no Firestore.
-    print(json.dumps(dict(totais), ensure_ascii=False))
+    print(json.dumps({"totais": dict(totais), "continuar_apos": ultimo}, ensure_ascii=False))
     if totais["revisao"]:
         raise SystemExit(2)
 
