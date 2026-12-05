@@ -14,6 +14,18 @@ from .schemas import ErroAdota
 LIMITE_FOTO = 5 * 1024 * 1024
 
 
+
+def verificar_cloudinary():
+    if not os.environ.get("CLOUDINARY_URL"):
+        return "nao_configurado"
+    try:
+        from cloudinary import api
+        resposta = api.ping(timeout=10)
+        return "ok" if resposta.get("status") == "ok" else "falha"
+    except Exception:
+        return "falha"
+
+
 def normalizar_foto(dados):
     if not dados or len(dados) > LIMITE_FOTO:
         raise ErroAdota(413, "A foto deve ter até 5 MB.")
