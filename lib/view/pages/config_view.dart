@@ -200,7 +200,7 @@ class _ConfigViewState extends State<ConfigView> {
           ),
           ElevatedButton(
             onPressed: () {
-              final senhaAtual = senhaAtualController.text.trim();
+              final senhaAtual = senhaAtualController.text;
               final novaSenha = novaSenhaController.text;
 
               if (senhaAtual.isEmpty || novaSenha.length < 6) {
@@ -285,6 +285,7 @@ class _ConfigViewState extends State<ConfigView> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Excluir conta'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -399,7 +400,8 @@ class _ConfigViewState extends State<ConfigView> {
                   onChanged: _pushCarregando ? null : _alternarPush,
                 ),
               ]),
-            _construirSecao(
+            if (authController.logado)
+              _construirSecao(
               titulo: 'Segurança',
               itens: [
                 _construirOpcaoClique(
