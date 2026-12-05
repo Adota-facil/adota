@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from adota.main import app, firebase, midias, repositorio
-from adota.media import normalizar_foto
+from adota.media import Fotos, normalizar_foto
 from adota.schemas import ErroAdota
 from adota.servicos import indicadores
 
@@ -108,3 +108,21 @@ def test_admin_exige_sessao_e_claim_e_bloqueia_conta_em_exclusao(controle):
     repo.perfil.return_value = {"exclusaoPendente": True}
     assert cliente.get("/admin/usuarios", headers=cabecalho).status_code == 403
     repo.listar_admin.assert_not_called()
+
+def test_cloudinary_ausente_nao_reserva_midia(monkeypatch):
+    monkeypatch.delenv("CLOUDINARY_URL", raising=False)
+    repo = Mock()
+    foto = io.BytesIO()
+    Image.new("RGB", (16, 16), "blue").save(foto, format="JPEG")
+    with pytest.raises(ErroAdota, match="não configurado") as erro:
+        Fotos(repo, False).enviar("usuario", None, foto.getvalue(), "https://teste.invalid")
+    assert erro.value.status == 503
+    repo.db.collection.assert_not_called()
+
+
+def test_cloudinary_exclusao_aceita_arquivo_ja_removido(monkeypatch):
+    monkeypatch.setenv("CLOUDINARY_URL", "cloudinary://fake:fake@demo")
+    excluir = Mock(return_value={"result": "not found"})
+    monkeypatch.setattr("cloudinary.uploader.destroy", excluir)
+    Fotos(Mock(), False).apagar_arquivo("id", "adota/teste/id")
+    excluir.assert_called_once_with("adota/teste/id", resource_type="image", invalidate=True, timeout=15)
