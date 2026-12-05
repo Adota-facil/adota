@@ -86,3 +86,25 @@ def test_imagem_e_normalizada_e_rejeita_arquivo_invalido():
         assert convertida.width == 1600
     with pytest.raises(ErroAdota, match="válida"):
         normalizar_foto(b"nao e uma imagem")
+
+def test_contato_nao_expoe_telefone_de_conta_em_exclusao(controle):
+    cliente, repo, _, _ = controle
+    repo.animal.return_value = {"anuncianteId": "dono", "adotado": False}
+    repo.perfil.side_effect = [
+        {"tipo": "adotante"},
+        {"tipo": "anunciante", "telefone": "87912345678", "exclusaoPendente": True},
+    ]
+    resposta = cliente.get("/animais/pet/contato", headers={"Authorization": "Bearer teste"})
+    assert resposta.status_code == 404
+    assert "87912345678" not in resposta.text
+
+
+def test_admin_exige_sessao_e_claim_e_bloqueia_conta_em_exclusao(controle):
+    cliente, repo, projeto, _ = controle
+    cabecalho = {"Authorization": "Bearer teste"}
+    assert cliente.get("/admin/usuarios").status_code == 401
+    assert cliente.get("/admin/usuarios", headers=cabecalho).status_code == 403
+    projeto.verificar.return_value = {"uid": "tutor", "admin": True}
+    repo.perfil.return_value = {"exclusaoPendente": True}
+    assert cliente.get("/admin/usuarios", headers=cabecalho).status_code == 403
+    repo.listar_admin.assert_not_called()
