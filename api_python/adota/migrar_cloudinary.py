@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
+from uuid import uuid4
 
 from firebase_admin import firestore
 from PIL import Image
@@ -91,6 +92,30 @@ def conferir_url(url, original):
     with urlopen(url, timeout=20) as resposta:
         if resposta.geturl() != url or resposta.read(LIMITE_FOTO + 1) != original:
             raise ValueError("Integridade da cópia não confirmada")
+
+
+def testar_midia_sintetica():
+    from cloudinary import uploader
+    buffer = io.BytesIO()
+    Image.new("RGB", (16, 16), (80, 140, 200)).save(buffer, format="PNG")
+    original = buffer.getvalue()
+    chave = f"adota-diagnostico/{uuid4().hex}"
+    envio = conferencia = exclusao = False
+    try:
+        resultado = uploader.upload(io.BytesIO(original), public_id=chave,
+                                    overwrite=False, resource_type="image", timeout=15)
+        envio = True
+        conferir_url(resultado["secure_url"], original)
+        conferencia = True
+    except Exception:
+        pass
+    finally:
+        try:
+            resultado = uploader.destroy(chave, resource_type="image", invalidate=True, timeout=15)
+            exclusao = resultado.get("result") in {"ok", "not found"}
+        except Exception:
+            pass
+    return {"upload": envio, "integridade": conferencia, "limpeza": exclusao}
 
 
 def copiar(doc, db, imagens):
