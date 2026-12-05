@@ -62,6 +62,9 @@ def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
         assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": False}).status_code == 200
         resposta = cliente.get("/dashboard/resumo", headers=admin)
         assert resposta.status_code == 200, resposta.text
+        registro = projeto.db.collection("animais").document(animal).get().get("historicoAdocaoApiId")
+        transicao = projeto.db.collection("historicoAdocoes").document(registro).get()
+        assert transicao.get("acao") == "reabertura"
         transicoes = resposta.json()["transicoes"][-1]
         assert transicoes["adocoes"] >= 1 and transicoes["reaberturas"] >= 1
         assert cliente.get("/admin/usuarios", headers=admin).status_code == 200

@@ -93,7 +93,7 @@ O telefone é entregue pelo endpoint autenticado de contato para um anúncio dis
 
 O dashboard soma anúncios ativos e arquivados; não conta os arquivados sem adoção como disponíveis.
 A data de adoção é registrada somente quando uma adoção é marcada. Registros antigos sem data são
-identificados separadamente. Reabrir uma adoção remove a data atual. O gatilho registrarHistoricoAdocao registra cada transição futura, sem identificadores pessoais; não há reconstrução retroativa. Os totais de animais filtrados por período usam data de cadastro;
+identificados separadamente. Reabrir uma adoção remove a data atual. A API e o gatilho legado registram as transições dos respectivos fluxos. O gatilho ignora as transições que a API já gravou na mesma transação. O histórico não inclui identificadores pessoais nem reconstrói transições antigas. Os totais de animais filtrados por período usam data de cadastro;
 a série mensal usa a data de cada cadastro/adoção. Usuários e solicitações são globais.
 O filtro de espécie normaliza cão/cachorro/gato; localização usa o campo textual existente.
 

@@ -1,6 +1,8 @@
 const {createHash}=require('node:crypto');
 function eventoAdocao(antes,depois,idEvento,dataEvento){
   if(!antes || !depois || (antes.adotado===true)===(depois.adotado===true))return null;
+  if (depois.historicoAdocaoApiId &&
+      depois.historicoAdocaoApiId !== antes.historicoAdocaoApiId) return null;
   const data=new Date(dataEvento);
   if(!Number.isFinite(data.getTime()))throw Error('Data de evento inválida');
   return {

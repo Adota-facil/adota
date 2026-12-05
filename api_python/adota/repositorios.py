@@ -104,7 +104,7 @@ class Repositorio:
                     return
                 adotado = valores["adotado"]
                 t.update(ref, {"adotado": adotado, "adotadoEm": firestore.SERVER_TIMESTAMP if adotado else firestore.DELETE_FIELD,
-                               "atualizadoEm": firestore.SERVER_TIMESTAMP})
+                               "atualizadoEm": firestore.SERVER_TIMESTAMP, "historicoAdocaoApiId": historico.id})
                 t.create(historico, {"acao": "adocao" if adotado else "reabertura",
                                      "especie": atual.get("especie") or "Outros", "ocorridoEm": firestore.SERVER_TIMESTAMP})
             else:

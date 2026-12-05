@@ -10,3 +10,12 @@ test('transicoes sao idempotentes e nao incluem identificadores pessoais',()=>{
   const b=eventoAdocao({adotado:true},{adotado:false,especie:'Cachorro'},'evento2','2026-12-02');
   assert.deepEqual(contarTransicoes([a.dados,b.dados],{especie:'Cão'}),[{mes:'2026-12',adocoes:1,reaberturas:1}]);
 });
+
+test('histórico do gatilho ignora a transição já gravada pela API', () => {
+  const anterior = {adotado: false};
+  const adotado = {adotado: true, historicoAdocaoApiId: 'historico-api'};
+  assert.equal(eventoAdocao(anterior, adotado, 'api', '2026-12-01'), null);
+
+  const reaberto = {...adotado, adotado: false};
+  assert.equal(eventoAdocao(adotado, reaberto, 'firebase', '2026-12-02').dados.acao, 'reabertura');
+});
