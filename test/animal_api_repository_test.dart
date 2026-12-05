@@ -40,4 +40,30 @@ void main() {
     expect(segunda.animais.single.id, '2');
     expect(segunda.temMais, isFalse);
   });
+  test('interrompe a paginação quando o servidor repete o cursor', () async {
+    var chamadas = 0;
+    final cliente = MockClient((pedido) async {
+      chamadas++;
+      return http.Response(jsonEncode({
+        'itens': <Object>[],
+        'proximo': 'repetido',
+      }), 200);
+    });
+    addTearDown(cliente.close);
+    final repo = AnimalApiRepository(
+      api: AdotaApiService(cliente: cliente, endereco: 'http://localhost:8000'),
+    );
+    await expectLater(repo.buscarAnimais(), throwsStateError);
+    expect(chamadas, 2);
+  });
+
+  test('não segue redirecionamentos de uma requisição API', () async {
+    final cliente = MockClient((pedido) async {
+      expect(pedido.followRedirects, isFalse);
+      return http.Response('{}', 302, headers: {'location': 'https://outro.invalid'});
+    });
+    addTearDown(cliente.close);
+    final api = AdotaApiService(cliente: cliente, endereco: 'https://api.example.test');
+    await expectLater(api.solicitar('/animais', autenticado: false), throwsStateError);
+  });
 }
