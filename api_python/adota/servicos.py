@@ -15,7 +15,7 @@ def contato(repo, id_animal):
     if not pet.get("anuncianteId") or pet.get("adotado") is True:
         raise ErroAdota(404, "Animal indisponível.")
     perfil = repo.perfil(pet["anuncianteId"])
-    if perfil.get("bloqueado") is True or perfil.get("tipo") not in TIPOS_ANUNCIANTE:
+    if perfil.get("bloqueado") is True or perfil.get("exclusaoPendente") is True or perfil.get("tipo") not in TIPOS_ANUNCIANTE:
         raise ErroAdota(404, "Contato indisponível.")
     digitos = re.sub(r"[^0-9]", "", str(perfil.get("telefone") or ""))
     if len(digitos) in (10, 11):
