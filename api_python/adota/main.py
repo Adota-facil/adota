@@ -2,6 +2,7 @@ import logging
 import os
 from datetime import date, datetime, timezone
 from functools import lru_cache
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Path, Query, Request
@@ -12,14 +13,24 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 
 from .infra import Firebase
-from .media import LIMITE_FOTO, Fotos
+from .media import LIMITE_FOTO, Fotos, verificar_cloudinary
 from .notificacoes import notificar_novo_animal
 from .repositorios import Repositorio
 from .schemas import Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
 from .servicos import contato, definir_bloqueio, excluir_conta, indicadores
 
-app = FastAPI(title="API do Adota Fácil", version="1.0.0")
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def ciclo_de_vida(app):
+    if os.environ.get("ADOTA_VERIFICAR_CLOUDINARY") == "1":
+        estado = await run_in_threadpool(verificar_cloudinary)
+        logging.getLogger("uvicorn.error").info("Verificacao Cloudinary: %s", estado)
+    yield
+
+
+app = FastAPI(title="API do Adota Fácil", version="1.0.0", lifespan=ciclo_de_vida)
 origens = [origem.strip() for origem in os.environ.get("ADOTA_CORS_ORIGINS", "").split(",") if origem.strip()]
 if origens:
     app.add_middleware(CORSMiddleware, allow_origins=origens,
