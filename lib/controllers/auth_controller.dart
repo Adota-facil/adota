@@ -131,6 +131,119 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<bool> recuperarSenha({required String email}) async {
+    if (_carregando) return false;
+    final endereco = email.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+
+    await _authRepository.logout();
+    notifyListeners();
+  }
+
+  Future<bool> alterarSenha({
+    required String senhaAtual,
+    required String novaSenha,
+  }) async {
+    _setCarregando(true);
+    try {
+      await _authRepository.alterarSenha(
+        senhaAtual: senhaAtual,
+        novaSenha: novaSenha,
+      );
+      _erro = null;
+      return true;
+    } catch (e) {
+      _erro = _mensagemDeErro(e);
+      return false;
+    } finally {
+      _setCarregando(false);
+    }
+  }
+
+  Future<bool> excluirConta({required String senha}) async {
+    final uid = usuarioId;
+    if (uid == null) return false;
+
+    _setCarregando(true);
+    try {
+      await _authRepository.excluirConta(senha: senha);
+      _erro = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _erro = _mensagemDeErro(e);
+      return false;
+    } finally {
+      _setCarregando(false);
+    }
+  }
+
+  String _mensagemDeErro(Object e) {
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case 'email-already-in-use':
+          return 'Esse e-mail já está cadastrado.';
+        case 'invalid-email':
+          return 'E-mail inválido.';
+        case 'weak-password':
+          return 'Senha muito fraca (mínimo 6 caracteres).';
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+          return 'E-mail ou senha incorretos.';
+        case 'requires-recent-login':
+          return 'Por segurança, saia e entre na conta de novo antes de excluir.';
+        case 'operation-not-allowed':
+          return 'O login com Google não está habilitado no Firebase.';
+        case 'network-request-failed':
+          return 'Verifique sua conexão com a internet e tente novamente.';
+        case 'account-exists-with-different-credential':
+          return 'Já existe uma conta com este e-mail usando outro método de login.';
+        default:
+          return 'Não foi possível completar a operação.';
+      }
+    }
+    return 'Não foi possível completar a operação.';
+  }
+
+  void _setCarregando(bool valor) {
+    _carregando = valor;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _inscricaoAuth.cancel();
+    super.dispose();
+  }
+}).hasMatch(endereco)) {
+      _erro = 'Informe um e-mail válido.';
+      notifyListeners();
+      return false;
+    }
+    _setCarregando(true);
+    try {
+      await _authRepository.recuperarSenha(email: endereco);
+      _erro = null;
+      return true;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'user-disabled') {
+        _erro = null;
+        return true;
+      }
+      _erro = switch (e.code) {
+        'too-many-requests' => 'Muitas tentativas. Tente novamente mais tarde.',
+        'operation-not-allowed' => 'A recuperação de senha está indisponível no momento.',
+        _ => _mensagemDeErro(e),
+      };
+      return false;
+    } catch (e) {
+      _erro = _mensagemDeErro(e);
+      return false;
+    } finally {
+      _setCarregando(false);
+    }
+  }
+
   Future<void> logout() async {
     await _authRepository.logout();
     notifyListeners();
