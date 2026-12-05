@@ -112,3 +112,19 @@ test('foto privada de perfil é substituída apenas pelo titular e tem limite', 
   await assertSucceeds(updateDoc(perfil, {fotoBase64:'ZGVm', fotoUrl:''}));
   assert.equal((await getDoc(perfil)).data().fotoBase64, 'ZGVm');
 });
+
+test('perfil aceita apenas o e-mail que o Firebase Auth confirmou', async () => {
+  const email = 'novo-dono@example.test';
+  const semVerificacao = env.authenticatedContext('dono', {
+    email, email_verified: false,
+  }).firestore();
+  await assertFails(updateDoc(doc(semVerificacao, 'usuarios', 'dono'), {email}));
+
+  const verificado = env.authenticatedContext('dono', {
+    email, email_verified: true,
+  }).firestore();
+  const perfil = doc(verificado, 'usuarios', 'dono');
+  await assertFails(updateDoc(perfil, {email: 'terceiro@example.test'}));
+  await assertSucceeds(updateDoc(perfil, {email}));
+  assert.equal((await getDoc(perfil)).data().email, email);
+});

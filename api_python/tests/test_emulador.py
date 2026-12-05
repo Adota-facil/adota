@@ -159,3 +159,63 @@ def test_migracao_cloudinary_preserva_base64_e_registra_midia(monkeypatch):
     with pytest.raises(ValueError, match="Documento alterado"):
         copiar(snapshot, projeto.db, [original])
     assert ref.get().to_dict() == depois
+
+
+def test_cadastro_alteracao_de_senha_e_email_verificado():
+    projeto = firebase()
+    assert projeto.demo
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    origem = f"http://{host}"
+    contas = f"{origem}/identitytoolkit.googleapis.com/v1/accounts"
+    codigos = f"{origem}/emulator/v1/projects/{projeto.projeto}/oobCodes"
+    nonce = uuid4().hex
+    atual = f"antes-{nonce}@example.test"
+    novo = f"depois-{nonce}@example.test"
+    senha_inicial = "credencial-inicial-de-teste"
+    senha_nova = "credencial-alterada-de-teste"
+
+    with httpx.Client(params={"key": "fake-api-key"}, timeout=5) as cliente:
+        def login(email, senha):
+            return cliente.post(f"{contas}:signInWithPassword", json={
+                "email": email, "password": senha, "returnSecureToken": True,
+            })
+
+        cadastro = cliente.post(f"{contas}:signUp", json={
+            "email": atual, "password": senha_inicial, "returnSecureToken": True,
+        })
+        cadastro.raise_for_status()
+        uid = cadastro.json()["localId"]
+        try:
+            sessao = login(atual, senha_inicial)
+            sessao.raise_for_status()
+            troca = cliente.post(f"{contas}:update", json={
+                "idToken": sessao.json()["idToken"], "password": senha_nova,
+                "returnSecureToken": True,
+            })
+            troca.raise_for_status()
+            assert login(atual, senha_inicial).status_code == 400
+            sessao = login(atual, senha_nova)
+            sessao.raise_for_status()
+
+            anteriores = cliente.get(codigos)
+            anteriores.raise_for_status()
+            ids = {codigo["oobCode"] for codigo in anteriores.json()["oobCodes"]}
+            solicitacao = cliente.post(f"{contas}:sendOobCode", json={
+                "requestType": "VERIFY_AND_CHANGE_EMAIL",
+                "idToken": sessao.json()["idToken"], "newEmail": novo,
+            })
+            solicitacao.raise_for_status()
+            assert auth.get_user(uid, app=projeto.app).email == atual
+            resposta = cliente.get(codigos)
+            resposta.raise_for_status()
+            codigo = next(codigo["oobCode"] for codigo in resposta.json()["oobCodes"]
+                          if codigo["requestType"] == "VERIFY_AND_CHANGE_EMAIL"
+                          and codigo["oobCode"] not in ids)
+            cliente.post(f"{contas}:update", json={"oobCode": codigo}).raise_for_status()
+            conta = auth.get_user(uid, app=projeto.app)
+            assert conta.email == novo and conta.email_verified
+            assert login(atual, senha_nova).status_code == 400
+            sessao = login(novo, senha_nova)
+            assert sessao.status_code == 200 and sessao.json()["localId"] == uid
+        finally:
+            auth.delete_user(uid, app=projeto.app)
