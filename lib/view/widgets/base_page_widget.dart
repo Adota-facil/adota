@@ -6,6 +6,7 @@ import 'package:adota_facil/view/pages/search_page_view.dart';
 import 'package:adota_facil/view/widgets/appBar_Widget.dart';
 import 'package:adota_facil/view/widgets/custom_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class BasePageView extends StatefulWidget {
   const BasePageView({super.key});
@@ -62,10 +63,17 @@ class _BasePageViewState extends State<BasePageView> {
   }
 
   bool _aoRolar(ScrollNotification notification) {
-    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification.metrics.axis == Axis.horizontal) {
+      if (notification.depth == 0 && notification is ScrollEndNotification) {
+        final pagina = _pageController.page?.round();
+        if (pagina != null && pagina != _currentIndex) _onPageChanged(pagina);
+      }
+      return false;
+    }
 
     if (notification is ScrollUpdateNotification) {
       final delta = notification.scrollDelta ?? 0;
+      if (delta * _deltaAcumulado < 0) _deltaAcumulado = 0;
       _deltaAcumulado += delta;
 
       if (_deltaAcumulado > _limiarParaAlternar && _mostrarNav) {
@@ -90,53 +98,61 @@ class _BasePageViewState extends State<BasePageView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppbarWidget(
-        leadingName: _titulosAppBar[_currentIndex],
+    final fundo = _currentIndex == 1
+        ? Theme.of(context).scaffoldBackgroundColor
+        : Colors.white;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: _mostrarNav
+            ? CustomBottomNav.corDeFundo
+            : fundo,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
       ),
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _aoRolar,
-        child: Stack(
+      child: Scaffold(
+        extendBody: true,
+        backgroundColor: fundo,
+        appBar: AppbarWidget(leadingName: _titulosAppBar[_currentIndex]),
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _aoRolar,
+          child: PageView(
+            controller: _pageController,
+            children: [
+              HomePageView(
+                onAdoteAgora: () {
+                  setState(() => _categoriaPesquisaInicial = null);
+                  _onBottomNavTap(1);
+                },
+                onAnunciarPet: () => _onBottomNavTap(2),
+                onCategoriaSelecionada: (categoria) {
+                  setState(() => _categoriaPesquisaInicial = categoria);
+                  _onBottomNavTap(1);
+                },
+              ),
+              SearchPageView(
+                key: ValueKey('$_categoriaPesquisaInicial-$_versaoPaginaPets'),
+                categoriaInicial: _categoriaPesquisaInicial,
+                ativa: _currentIndex == 1,
+              ),
+              CadastroPetView(key: ValueKey(_versaoPaginaAnunciarPet)),
+              const PerfilUsuarioView(),
+              const ConfigView(),
+            ],
+          ),
+        ),
+        bottomNavigationBar: Stack(
+          alignment: Alignment.bottomCenter,
           children: [
-            PageView(
-              controller: _pageController,
-              onPageChanged: _onPageChanged,
-              children: [
-                HomePageView(
-                  onAdoteAgora: () {
-                    setState(() => _categoriaPesquisaInicial = null);
-                    _onBottomNavTap(1);
-                  },
-                  onAnunciarPet: () => _onBottomNavTap(2),
-                  onCategoriaSelecionada: (categoria) {
-                    setState(() => _categoriaPesquisaInicial = categoria);
-                    _onBottomNavTap(1);
-                  },
-                ),
-                SearchPageView(
-                  key: ValueKey(
-                    '$_categoriaPesquisaInicial-$_versaoPaginaPets',
-                  ),
-                  categoriaInicial: _categoriaPesquisaInicial,
-                ),
-                CadastroPetView(
-                  key: ValueKey(_versaoPaginaAnunciarPet),
-                ),
-                const PerfilUsuarioView(),
-                const ConfigView(),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: !_mostrarNav,
-                child: ExcludeSemantics(
-                  excluding: !_mostrarNav,
-                  child: AnimatedSlide(
-                    offset: _mostrarNav ? Offset.zero : const Offset(0, 1),
+            SizedBox(height: MediaQuery.paddingOf(context).bottom),
+            IgnorePointer(
+              ignoring: !_mostrarNav,
+              child: ExcludeSemantics(
+                excluding: !_mostrarNav,
+                child: ClipRect(
+                  child: AnimatedAlign(
+                    alignment: Alignment.topCenter,
+                    heightFactor: _mostrarNav ? 1 : 0,
                     duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
                     child: CustomBottomNav(

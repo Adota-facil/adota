@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 
 class SearchPageView extends StatefulWidget {
   final String? categoriaInicial;
-  const SearchPageView({super.key, this.categoriaInicial});
+  final bool ativa;
+  const SearchPageView({super.key, this.categoriaInicial, this.ativa = true});
   @override
   State<SearchPageView> createState() => _SearchPageViewState();
 }
@@ -23,7 +24,13 @@ class _SearchPageViewState extends State<SearchPageView> {
   void initState() {
     super.initState();
     _categoria = PetConstantes.especies.contains(widget.categoriaInicial) ? widget.categoriaInicial! : '';
-    _pesquisar();
+    if (widget.ativa) _pesquisar();
+  }
+
+  @override
+  void didUpdateWidget(SearchPageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ativa && !oldWidget.ativa) _pesquisar();
   }
 
   Future<void> _pesquisar() => _controller.pesquisar(FiltroPesquisaAnimal(
@@ -73,8 +80,8 @@ class _SearchPageViewState extends State<SearchPageView> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(body:AnimatedBuilder(animation:_controller,builder:(context,_)=>Padding(
-    padding:const EdgeInsets.symmetric(horizontal:20,vertical:10),
+  Widget build(BuildContext context) => SafeArea(top:false,child:Scaffold(body:AnimatedBuilder(animation:_controller,builder:(context,_)=>Padding(
+    padding:const EdgeInsets.fromLTRB(20,10,20,0),
     child:Column(children:[
       TextField(controller:_termo,textInputAction:TextInputAction.search,onSubmitted:(_)=>_pesquisar(),decoration:InputDecoration(
         hintText:'Pesquisar animais...',
@@ -90,15 +97,14 @@ class _SearchPageViewState extends State<SearchPageView> {
       if (_controller.erro != null) Text(_controller.erro!,style:const TextStyle(color:Colors.red)),
       if (_controller.carregando) const LinearProgressIndicator(),
       Expanded(child: _controller.animais.isEmpty ? Center(child:Text(
-        _controller.carregando ? 'Pesquisando...' : _controller.temMais ? 'Nenhum resultado neste lote. Continue a pesquisa.' : 'Nenhum animal disponível encontrado.',
+        _controller.carregando || !widget.ativa ? 'Pesquisando...' : _controller.temMais ? 'Nenhum resultado neste lote. Continue a pesquisa.' : 'Nenhum animal disponível encontrado.',
       )) : GridView.builder(
         padding:const EdgeInsets.only(bottom:16),
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:0.68),
         itemCount:_controller.animais.length,itemBuilder:(context,i)=>PetCardWidget(pet:_controller.animais[i]),
       )),
-      if (_controller.temMais && !_controller.carregando)
+      if (widget.ativa && _controller.temMais && !_controller.carregando)
         OutlinedButton(onPressed:_controller.carregarMais,child:Text(_controller.erro != null ? 'Tentar novamente' : 'Pesquisar mais anúncios')),
-      const SizedBox(height:140),
     ]),
-  )));
+  ))));
 }

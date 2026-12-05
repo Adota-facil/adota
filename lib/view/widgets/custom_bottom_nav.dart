@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 class CustomBottomNav extends StatelessWidget {
+  static const corDeFundo = Color(0xFFF9A86B);
+
   final int currentIndex;
   final ValueChanged<int> onTap;
 
@@ -13,7 +15,7 @@ class CustomBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFF9A86B),
+      color: corDeFundo,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
       elevation: 12,
       clipBehavior: Clip.antiAlias,

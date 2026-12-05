@@ -24,8 +24,6 @@ class HomePageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<HomeController>();
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
@@ -153,7 +151,9 @@ class HomePageView extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: _ListaDePets(controller: controller),
+              child: Consumer<HomeController>(
+                builder: (context, controller, _) => _ListaDePets(controller: controller),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.only(left: 20, top: 20, right: 20),
