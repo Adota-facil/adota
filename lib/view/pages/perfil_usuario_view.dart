@@ -11,7 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class PerfilUsuarioView extends StatefulWidget {
-  const PerfilUsuarioView({super.key});
+  final UsuarioRepository? repositorio;
+  const PerfilUsuarioView({super.key, this.repositorio});
 
   @override
   State<PerfilUsuarioView> createState() => _PerfilUsuarioViewState();
@@ -26,7 +27,7 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
   @override
   void initState() {
     super.initState();
-    _usuarioRepository = UsuarioRepositoryImpl();
+    _usuarioRepository = widget.repositorio ?? UsuarioRepositoryImpl();
     _controller = PerfilUsuarioController(
       context.read<AuthController>(),
       EdicaoPerfilRepository(),
@@ -338,9 +339,9 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
             if (usuario.ehAnunciante) ...[
               SizedBox(
                 width: double.infinity,
-                height: 50,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 50),
                     side: const BorderSide(color: Color(0xFFEF9737)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -367,9 +368,9 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
             ],
             SizedBox(
               width: double.infinity,
-              height: 50,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 50),
                   side: const BorderSide(color: Colors.red),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
