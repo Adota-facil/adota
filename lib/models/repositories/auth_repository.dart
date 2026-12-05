@@ -14,6 +14,7 @@ abstract class AuthRepository {
     required String senhaAtual,
     required String novaSenha,
   });
+  Future<void> recuperarSenha({required String email});
   Future<void> logout();
   Future<void> excluirConta({required String senha});
 }
@@ -87,6 +88,10 @@ class AuthRepositoryImpl implements AuthRepository {
     await usuario.reauthenticateWithCredential(credencial);
     await usuario.updatePassword(novaSenha);
   }
+
+  @override
+  Future<void> recuperarSenha({required String email}) =>
+      _auth.sendPasswordResetEmail(email: email);
 
   @override
   Future<void> logout() => _auth.signOut();
