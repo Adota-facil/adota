@@ -42,6 +42,25 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
+  Future<void> _recuperarSenha() async {
+    final auth = context.read<AuthController>();
+    if (auth.carregando) return;
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) => _RecuperarSenhaDialog(emailInicial: _emailController.text),
+    );
+    if (!mounted || email == null) return;
+    final sucesso = await auth.recuperarSenha(email: email);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(sucesso
+            ? 'Se houver uma conta vinculada a esse e-mail, você receberá um link para redefinir a senha. Confira também o spam.'
+            : auth.erro ?? 'Não foi possível recuperar a senha.'),
+      ),
+    );
+  }
+
   Future<void> _entrarComGoogle() async {
     final authController = context.read<AuthController>();
     final sucesso = await authController.loginComGoogle();
@@ -120,7 +139,14 @@ class _LoginViewState extends State<LoginView> {
                   return null;
                 },
               ),
-              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: authController.carregando ? null : _recuperarSenha,
+                  child: const Text('Esqueci minha senha'),
+                ),
+              ),
+              const SizedBox(height: 8),
               ElevatedButton(
                 onPressed: authController.carregando ? null : _entrar,
                 style: ElevatedButton.styleFrom(
@@ -175,4 +201,68 @@ class _LoginViewState extends State<LoginView> {
       ),
     );
   }
+}
+
+class _RecuperarSenhaDialog extends StatefulWidget {
+  final String emailInicial;
+  const _RecuperarSenhaDialog({required this.emailInicial});
+
+  @override
+  State<_RecuperarSenhaDialog> createState() => _RecuperarSenhaDialogState();
+}
+
+class _RecuperarSenhaDialogState extends State<_RecuperarSenhaDialog> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _email;
+
+  @override
+  void initState() {
+    super.initState();
+    _email = TextEditingController(text: widget.emailInicial.trim());
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _enviar() {
+    if (_form.currentState!.validate()) {
+      Navigator.of(context).pop(_email.text.trim());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Recuperar senha'),
+    scrollable: true,
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Informe o e-mail da sua conta para receber um link de recuperação.'),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _email,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            decoration: const InputDecoration(labelText: 'E-mail', border: OutlineInputBorder()),
+            validator: (valor) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                    .hasMatch((valor ?? '').trim())
+                ? null
+                : 'Informe um e-mail válido.',
+            onFieldSubmitted: (_) => _enviar(),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+      FilledButton(onPressed: _enviar, child: const Text('Enviar link')),
+    ],
+  );
 }
