@@ -43,3 +43,39 @@ O Cloudinary recebe apenas novos uploads pela API. As fotos legadas continuam re
 ## Política de compilação durante a revisão
 
 O GitHub Actions executa os testes e auditorias sem gerar APK. A produção de um novo APK fica para uma etapa explícita após o merge na main. O serviço Render de homologação deve continuar em modo somente leitura e com FCM desativado até a autorização da equipe para a transição.
+
+
+## Migração Cloudinary de fotografias existentes
+
+O comando abaixo usa as credenciais Firebase do projeto autorizado e a
+variável CLOUDINARY_URL no ambiente seguro. Execute a partir de api_python.
+
+    python -m adota.migrar_cloudinary
+
+A simulação apenas inventaria até 100 documentos por coleção, sem gravar
+no Firebase ou no Cloudinary. O resultado sinaliza se a amostra foi limitada.
+
+Para copiar fotos públicas do catálogo, após revisar a simulação e os testes,
+execute em uma estação administrativa autorizada (não em endpoint público):
+
+    python -m adota.migrar_cloudinary --apply --confirm adota-facil-8c2b9 --backup backup-fotos-001.jsonl --limit 100
+
+O arquivo de backup deve ser novo e mantido fora do Git em armazenamento
+protegido. A rotina valida formato, guarda os campos originais antes do upload,
+confere os bytes baixados da URL do Cloudinary e só então registra as novas
+URLs e metadados de mídia em transação, exigindo que o documento permaneça
+inalterado. Não apaga Base64. Em falhas ambíguas, mantém as cópias para revisão.
+Use --after com o cursor continuar_apos para avançar para o próximo lote e
+um nome de backup exclusivo. Revise registros mistos, perfis e animais
+arquivados separadamente; não publique imagens privadas por padrão.
+
+Após o merge e homologação do app, planeje uma etapa separada de remoção do
+Base64 somente com backup restaurável e comparação das URLs/bytes. Não use
+o script antigo de migração para Firebase Storage enquanto o bucket estiver
+indisponível. A migração não é executada automaticamente na inicialização.
+
+Diagnóstico temporário: ADOTA_DIAGNOSTICO_MIDIA=1, juntamente com
+ADOTA_SOMENTE_LEITURA=1, registra contagens agregadas e testa upload,
+conferência e limpeza de uma imagem sintética no Cloudinary. Não grava
+documentos Firestore nem envia fotos de usuários. Desative a variável depois
+de conferir os logs, para evitar repetir o teste em cada inicialização.
