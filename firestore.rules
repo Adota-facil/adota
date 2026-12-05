@@ -3,11 +3,17 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function autenticado() {
-      return request.auth != null;
+      return request.auth != null && (!exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+          || get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('bloqueado', false) != true
+              && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('exclusaoPendente', false) != true);
     }
 
     function proprio(uid) {
       return autenticado() && request.auth.uid == uid;
+    }
+
+    function admin() {
+      return autenticado() && request.auth.token.admin == true;
     }
 
     function anunciante() {
@@ -16,26 +22,147 @@ service cloud.firestore {
     }
 
     match /usuarios/{usuarioId} {
-      allow read, create, update, delete: if proprio(usuarioId);
+      allow read: if proprio(usuarioId);
+      allow create: if proprio(usuarioId)
+          && !request.resource.data.keys().hasAny(['admin', 'role', 'roles', 'permissoes', 'bloqueado', 'exclusaoPendente'])
+          && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos']
+          && fotoPerfilValida(request.resource.data, request.resource.data.keys())
+          && request.resource.data.email == request.auth.token.email;
+      allow update: if proprio(usuarioId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin', 'role', 'roles', 'permissoes', 'bloqueado', 'exclusaoPendente'])
+          && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos']
+          && fotoPerfilValida(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+              || (request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email));
+      allow delete: if false;
+    }
+
+    function fotoPerfilValida(dados, alterados) {
+      return textoValido(dados, alterados, 'fotoBase64', 819200)
+          && textoValido(dados, alterados, 'fotoUrl', 4096);
+    }
+
+    function camposAnuncio() {
+      return ['nome', 'especie', 'statusSaude', 'idade', 'porte', 'genero',
+          'fotoUrl', 'adotado', 'criadoEm', 'adotadoEm', 'atualizadoEm', 'raca',
+          'descricao', 'localizacao', 'anuncianteId', 'usuarioNome', 'fotos',
+          'fotoBase64', 'fotosBase64'];
+    }
+
+    function textoValido(dados, alterados, campo, limite) {
+      let valor = dados.get(campo, '');
+      return !alterados.hasAny([campo]) || (valor is string && valor.size() <= limite);
+    }
+
+    function fotosValidas(dados, alterados, campo, limite) {
+      let fotos = dados.get(campo, []);
+      return !alterados.hasAny([campo]) || (fotos is list && fotos.size() <= 5
+          && (fotos.size() < 1 || (fotos[0] is string && fotos[0].size() <= limite))
+          && (fotos.size() < 2 || (fotos[1] is string && fotos[1].size() <= limite))
+          && (fotos.size() < 3 || (fotos[2] is string && fotos[2].size() <= limite))
+          && (fotos.size() < 4 || (fotos[3] is string && fotos[3].size() <= limite))
+          && (fotos.size() < 5 || (fotos[4] is string && fotos[4].size() <= limite)));
+    }
+
+    function dadosPublicosValidos(dados, alterados) {
+      return textoValido(dados, alterados, 'nome', 180)
+          && textoValido(dados, alterados, 'especie', 120)
+          && textoValido(dados, alterados, 'idade', 120)
+          && textoValido(dados, alterados, 'porte', 120)
+          && textoValido(dados, alterados, 'genero', 120)
+          && textoValido(dados, alterados, 'raca', 180)
+          && textoValido(dados, alterados, 'descricao', 5000)
+          && textoValido(dados, alterados, 'statusSaude', 500)
+          && textoValido(dados, alterados, 'localizacao', 300)
+          && textoValido(dados, alterados, 'usuarioNome', 250)
+          && textoValido(dados, alterados, 'fotoUrl', 4096)
+          && textoValido(dados, alterados, 'fotoBase64', 950000)
+          && fotosValidas(dados, alterados, 'fotos', 4096)
+          && fotosValidas(dados, alterados, 'fotosBase64', 950000);
     }
 
     match /animais/{animalId} {
       allow read: if true;
       allow create: if anunciante()
-          && request.resource.data.anuncianteId == request.auth.uid;
-      allow update, delete: if autenticado()
+          && request.resource.data.keys().hasOnly(camposAnuncio())
+          && dadosPublicosValidos(request.resource.data, request.resource.data.keys())
+          && request.resource.data.anuncianteId == request.auth.uid
+          && !exists(/databases/$(database)/documents/animaisArquivados/$(animalId))
+          && request.resource.data.adotado == false
+          && request.resource.data.criadoEm == request.time
+          && !request.resource.data.keys().hasAny(['adotadoEm']);
+      allow update: if autenticado()
           && resource.data.anuncianteId == request.auth.uid
-          && request.resource.data.anuncianteId == resource.data.anuncianteId;
+          && request.resource.data.anuncianteId == resource.data.anuncianteId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposAnuncio())
+          && dadosPublicosValidos(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['criadoEm'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['atualizadoEm'])
+              || request.resource.data.atualizadoEm == request.time)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['adotado','adotadoEm'])
+              || (request.resource.data.adotado is bool && request.resource.data.adotado != resource.data.get('adotado', false)
+                  && ((request.resource.data.adotado == true && request.resource.data.adotadoEm == request.time)
+                      || (request.resource.data.adotado == false && !request.resource.data.keys().hasAny(['adotadoEm'])))));
+      allow delete: if autenticado()
+          && resource.data.anuncianteId == request.auth.uid
+          && existsAfter(/databases/$(database)/documents/animaisArquivados/$(animalId));
+    }
+
+    match /animaisArquivados/{animalId} {
+      allow read: if admin();
+      allow create: if autenticado()
+          && exists(/databases/$(database)/documents/animais/$(animalId))
+          && get(/databases/$(database)/documents/animais/$(animalId)).data.anuncianteId == request.auth.uid
+          && request.resource.data.diff(get(/databases/$(database)/documents/animais/$(animalId)).data).affectedKeys().hasOnly(['arquivadoEm'])
+          && request.resource.data.arquivadoEm == request.time
+          && !existsAfter(/databases/$(database)/documents/animais/$(animalId));
+    }
+
+    match /avaliacoes/{avaliacaoId} {
+      allow read: if true;
+      allow create: if autenticado()
+          && request.resource.data.keys().hasOnly(['anuncianteId','avaliadorId','nota','comentario','criadoEm'])
+          && request.resource.data.avaliadorId == request.auth.uid
+          && request.resource.data.anuncianteId is string
+          && request.resource.data.anuncianteId != request.auth.uid
+          && exists(/databases/$(database)/documents/usuarios/$(request.resource.data.anuncianteId))
+          && request.resource.data.nota is number
+          && request.resource.data.nota >= 1 && request.resource.data.nota <= 5
+          && request.resource.data.comentario is string
+          && request.resource.data.comentario.size() <= 500
+          && request.resource.data.criadoEm == request.time;
+      allow delete: if admin();
+    }
+
+    match /denuncias/{denunciaId} {
+      allow create: if autenticado()
+          && request.resource.data.keys().hasOnly(['animalId','autorId','motivo','status','criadoEm'])
+          && request.resource.data.autorId == request.auth.uid
+          && request.resource.data.animalId is string
+          && exists(/databases/$(database)/documents/animais/$(request.resource.data.animalId))
+          && request.resource.data.motivo is string
+          && request.resource.data.motivo.size() >= 5
+          && request.resource.data.motivo.size() <= 500
+          && request.resource.data.status == 'pendente'
+          && request.resource.data.criadoEm == request.time;
+      allow read: if admin();
     }
 
     match /solicitacoesAdocao/{solicitacaoId} {
       allow create: if autenticado()
-          && request.resource.data.adotanteId == request.auth.uid;
+          && request.resource.data.adotanteId == request.auth.uid
+          && request.resource.data.status == 'pendente'
+          && request.resource.data.petId is string
+          && exists(/databases/$(database)/documents/animais/$(request.resource.data.petId))
+          && get(/databases/$(database)/documents/animais/$(request.resource.data.petId)).data.anuncianteId == request.resource.data.anuncianteId
+          && request.resource.data.anuncianteId != request.auth.uid;
       allow read: if autenticado()
           && (resource.data.adotanteId == request.auth.uid
               || resource.data.anuncianteId == request.auth.uid);
       allow update: if autenticado()
-          && resource.data.anuncianteId == request.auth.uid;
+          && resource.data.anuncianteId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm'])
+          && request.resource.data.status in ['aprovada','recusada','cancelada','pendente'];
       allow delete: if autenticado()
           && resource.data.adotanteId == request.auth.uid;
     }

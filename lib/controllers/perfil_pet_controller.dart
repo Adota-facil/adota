@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:adota_facil/models/pet_model.dart';
 
@@ -15,7 +16,7 @@ class PerfilPetController extends ChangeNotifier {
       nomeAnunciante = pet.usuarioNome;
     }
 
-    if (pet.anuncianteId.isNotEmpty) {
+    if (FirebaseAuth.instance.currentUser?.uid == pet.anuncianteId) {
       try {
         final docUsuario = await FirebaseFirestore.instance
             .collection('usuarios')
@@ -32,10 +33,9 @@ class PerfilPetController extends ChangeNotifier {
                 dados['nomeCompleto'] ??
                 'Protetor Independente';
           }
-          fotoAnunciante = dados['fotoUrl'] ?? dados['fotoBase64'];
+          fotoAnunciante = dados['fotoUrl'];
         }
 
-        await _recalcularMediaAvaliacoes(pet.anuncianteId);
       } catch (e) {
         if (nomeAnunciante.isEmpty) {
           nomeAnunciante = 'Protetor Independente';
@@ -47,6 +47,7 @@ class PerfilPetController extends ChangeNotifier {
       }
     }
 
+    if (pet.anuncianteId.isNotEmpty) await _recalcularMediaAvaliacoes(pet.anuncianteId);
     carregandoAnunciante = false;
     notifyListeners();
   }
@@ -84,6 +85,7 @@ class PerfilPetController extends ChangeNotifier {
     required double nota,
     required String comentario,
   }) async {
+    if (avaliadorId == 'anônimo' || avaliadorId == anuncianteId || nota < 1 || nota > 5 || comentario.length > 500) return false;
     try {
       await FirebaseFirestore.instance.collection('avaliacoes').add({
         'anuncianteId': anuncianteId,

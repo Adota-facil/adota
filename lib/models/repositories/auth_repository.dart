@@ -1,3 +1,5 @@
+import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -12,6 +14,7 @@ abstract class AuthRepository {
     required String senhaAtual,
     required String novaSenha,
   });
+  Future<void> recuperarSenha({required String email});
   Future<void> logout();
   Future<void> excluirConta({required String senha});
 }
@@ -49,6 +52,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<UserCredential> loginComGoogle() async {
+    if (adotaEmuladores) {
+      throw FirebaseAuthException(code: 'operation-not-allowed');
+    }
     final provedor = GoogleAuthProvider();
     if (kIsWeb) {
       return _auth.signInWithPopup(provedor);
@@ -84,6 +90,10 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> recuperarSenha({required String email}) =>
+      _auth.sendPasswordResetEmail(email: email);
+
+  @override
   Future<void> logout() => _auth.signOut();
 
   @override
@@ -94,11 +104,30 @@ class AuthRepositoryImpl implements AuthRepository {
       throw FirebaseAuthException(code: 'operation-not-allowed');
     }
 
-    final credencial = EmailAuthProvider.credential(
-      email: email,
-      password: senha,
-    );
-    await usuario.reauthenticateWithCredential(credencial);
-    await usuario.delete();
+    if (usuario.providerData.any((p) => p.providerId == 'password')) {
+      final credencial = EmailAuthProvider.credential(email: email, password: senha);
+      await usuario.reauthenticateWithCredential(credencial);
+    } else if (usuario.providerData.any((p) => p.providerId == 'google.com')) {
+      if (kIsWeb) {
+        await usuario.reauthenticateWithPopup(GoogleAuthProvider());
+      } else {
+        final google = GoogleSignIn.instance;
+        await google.initialize();
+        final conta = await google.authenticate();
+        await usuario.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: conta.authentication.idToken));
+      }
+    } else {
+      throw FirebaseAuthException(code: 'operation-not-allowed');
+    }
+    if (adotaApiPython) {
+      await const AdotaApiService().solicitar(
+        '/contas/excluir',
+        metodo: 'POST',
+        renovarToken: true,
+      );
+      await _auth.signOut();
+    } else {
+      await usuario.delete();
+    }
   }
 }

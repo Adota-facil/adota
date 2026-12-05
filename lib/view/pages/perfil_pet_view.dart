@@ -1,3 +1,4 @@
+import 'package:adota_facil/view/theme/pet_aparencia.dart';
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/controllers/perfil_pet_controller.dart';
 import 'package:adota_facil/models/pet_model.dart';
@@ -5,7 +6,10 @@ import 'package:adota_facil/view/pages/editar_pet_view.dart';
 import 'package:adota_facil/view/widgets/appBar_Widget.dart';
 import 'package:adota_facil/view/widgets/card_anunciante_widget.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
+import 'package:adota_facil/view/widgets/denuncia_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:adota_facil/services/adota_api_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 
 class PerfilPetView extends StatelessWidget {
@@ -281,10 +285,31 @@ class PerfilPetView extends StatelessWidget {
                     eDonoDoPet: eDonoDoPet,
                     onAvaliarTapped: () =>
                         _mostrarDialogAvaliacao(context, controller),
-                    onContatoPressed: () {},
+                    onContatoPressed: () async {
+                      try {
+                        final dados = await AdotaApiService().solicitar('/animais/${Uri.encodeComponent(pet.id)}/contato');
+                        final telefone = dados['telefone'] as String;
+                        if (!RegExp(r'^55[1-9]\d{9,10}$').hasMatch(telefone)) throw StateError('Contato inválido.');
+                        final uri = Uri.https('wa.me', '/$telefone', {'text': 'Olá! Vi o anúncio de ${pet.nome} no Adota Fácil e gostaria de saber mais sobre a adoção.'});
+                        if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw StateError('Não foi possível abrir o WhatsApp.');
+                      } catch (e) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is StateError ? e.message.toString() : 'Contato indisponível.')));
+                      }
+                    },
                   );
                 },
               ),
+              if (!eDonoDoPet && usuarioAtualId != null)
+                TextButton.icon(
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const Text('Denunciar anúncio'),
+                  onPressed: () async {
+                    final enviado = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => DenunciaDialog(animalId: pet.id));
+                    if (context.mounted && enviado == true) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Denúncia enviada para análise.')));
+                    }
+                  },
+                ),
             ],
           ),
         ),

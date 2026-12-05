@@ -12,6 +12,7 @@ class NotificacaoController extends ChangeNotifier {
   Set<String> _categoriasFiltro = {'Cachorro', 'Gato'};
   DateTime? _ultimaVisualizacao;
   StreamSubscription<List<PetModel>>? _subscription;
+  bool _encerrado = false;
 
   NotificacaoController() {
     _carregarPreferencias();
@@ -42,7 +43,8 @@ class NotificacaoController extends ChangeNotifier {
   }
 
   void atualizarPets(List<PetModel> pets) {
-    _pets = pets;
+    if (_encerrado) return;
+    _pets = List.unmodifiable(pets.where((pet) => !pet.adotado));
     notifyListeners();
   }
 
@@ -69,6 +71,7 @@ class NotificacaoController extends ChangeNotifier {
 
   Future<void> _carregarPreferencias() async {
     final prefs = await SharedPreferences.getInstance();
+    if (_encerrado) return;
     final salvo = prefs.getStringList(_chaveFiltro);
     if (salvo != null) _categoriasFiltro = salvo.toSet();
     final timestamp = prefs.getInt(_chaveUltimaVisualizacao);
@@ -93,6 +96,7 @@ class NotificacaoController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _encerrado = true;
     _subscription?.cancel();
     super.dispose();
   }

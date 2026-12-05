@@ -1,5 +1,9 @@
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:adota_facil/view/pages/dashboard_view.dart';
+import 'package:adota_facil/view/pages/admin_registros_view.dart';
+import 'package:adota_facil/services/push_service.dart';
 import 'package:provider/provider.dart';
 
 class ConfigView extends StatefulWidget {
@@ -10,6 +14,31 @@ class ConfigView extends StatefulWidget {
 }
 
 class _ConfigViewState extends State<ConfigView> {
+  final _push = PushService();
+  bool _pushAtivo = false;
+  bool _pushCarregando = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _push.ativo().then((ativo) {
+      if (mounted) setState(() { _pushAtivo = ativo; _pushCarregando = false; });
+    }).catchError((Object _) {
+      if (mounted) setState(() => _pushCarregando = false);
+    });
+  }
+
+  Future<void> _alternarPush(bool valor) async {
+    if (_pushCarregando) return;
+    setState(() => _pushCarregando = true);
+    try {
+      await _push.configurar(valor);
+      if (mounted) setState(() => _pushAtivo = valor);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is StateError ? e.message.toString() : 'Não foi possível configurar notificações.')));
+    } finally { if (mounted) setState(() => _pushCarregando = false); }
+  }
+
   Widget _construirSecao({required String titulo, required List<Widget> itens}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,7 +200,7 @@ class _ConfigViewState extends State<ConfigView> {
           ),
           ElevatedButton(
             onPressed: () {
-              final senhaAtual = senhaAtualController.text.trim();
+              final senhaAtual = senhaAtualController.text;
               final novaSenha = novaSenhaController.text;
 
               if (senhaAtual.isEmpty || novaSenha.length < 6) {
@@ -251,10 +280,12 @@ class _ConfigViewState extends State<ConfigView> {
 
   Future<void> _confirmarExclusao(BuildContext context) async {
     final senhaController = TextEditingController();
-    final senha = await showDialog<String>(
+    final contaComSenha = FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'password') ?? true;
+    final senha = !contaComSenha ? '' : await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Excluir conta'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -328,7 +359,7 @@ class _ConfigViewState extends State<ConfigView> {
       SnackBar(
         content: Text(
           sucesso
-              ? 'Conta excluída.'
+              ? 'Conta excluída. A limpeza dos dados será processada pelo servidor.'
               : (authController.erro ?? 'Não foi possível excluir a conta.'),
         ),
       ),
@@ -360,7 +391,17 @@ class _ConfigViewState extends State<ConfigView> {
               style: TextStyle(fontSize: 14, color: Colors.grey),
             ),
             const SizedBox(height: 24),
-            _construirSecao(
+            if (_push.disponivel)
+              _construirSecao(titulo: 'Notificações', itens: [
+                SwitchListTile(
+                  title: const Text('Novos animais'),
+                  subtitle: const Text('Receber avisos push de novos anúncios'),
+                  value: _pushAtivo,
+                  onChanged: _pushCarregando ? null : _alternarPush,
+                ),
+              ]),
+            if (authController.logado)
+              _construirSecao(
               titulo: 'Segurança',
               itens: [
                 _construirOpcaoClique(
@@ -371,6 +412,23 @@ class _ConfigViewState extends State<ConfigView> {
                 ),
               ],
             ),
+            if (authController.logado)
+              FutureBuilder<IdTokenResult?>(
+                future: FirebaseAuth.instance.currentUser?.getIdTokenResult(),
+                builder: (context, snapshot) {
+                  if (snapshot.data?.claims?['admin'] != true) return const SizedBox.shrink();
+                  return _construirSecao(titulo: 'Administração', itens: [
+                    _construirOpcaoClique(
+                      icone: Icons.dashboard_outlined,
+                      titulo: 'Dashboard',
+                      subtitulo: 'Indicadores da plataforma',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DashboardView())),
+                    ),
+                    for (final item in {'usuarios':'Usuários', 'animais':'Animais e moderação', 'denuncias':'Denúncias', 'auditoria':'Auditoria'}.entries)
+                      _construirOpcaoClique(icone: Icons.admin_panel_settings_outlined, titulo: item.value, subtitulo: 'Gestão administrativa', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminRegistrosView(colecao: item.key, titulo: item.value)))),
+                  ]);
+                },
+              ),
             if (authController.logado)
               _construirSecao(
                 titulo: 'Conta',

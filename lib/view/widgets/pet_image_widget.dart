@@ -19,6 +19,22 @@ class PetImageWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (width case final largura? when largura.isFinite) {
+      return _imagem(context, largura);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => _imagem(
+        context,
+        constraints.hasBoundedWidth ? constraints.maxWidth : null,
+      ),
+    );
+  }
+
+  Widget _imagem(BuildContext context, double? largura) {
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final cacheWidth = largura != null && largura > 0
+        ? (largura * pixelRatio).ceil().clamp(1, 2048).toInt()
+        : null;
     if (fotoBase64.isNotEmpty) {
       try {
         return Image.memory(
@@ -26,6 +42,7 @@ class PetImageWidget extends StatelessWidget {
           width: width,
           height: height,
           fit: fit,
+          cacheWidth: cacheWidth,
           errorBuilder: (context, error, stackTrace) => _placeholder(),
         );
       } catch (_) {
@@ -39,6 +56,7 @@ class PetImageWidget extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: cacheWidth,
         errorBuilder: (context, error, stackTrace) => _placeholder(),
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;

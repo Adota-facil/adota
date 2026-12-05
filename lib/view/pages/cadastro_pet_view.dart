@@ -1,10 +1,9 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:adota_facil/controllers/home_controller.dart';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/view/constants/pet_constantes.dart';
 import 'package:adota_facil/view/widgets/dropdown_formulario.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -142,14 +141,6 @@ class _CadastroPetViewState extends State<CadastroPetView> {
     return erros;
   }
 
-  Future<List<String>> _converterFotosParaBase64() async {
-    List<String> listaBase64 = [];
-    for (var bytes in _fotosBytes) {
-      listaBase64.add(base64Encode(bytes));
-    }
-    return listaBase64;
-  }
-
   Future<void> _salvarPet() async {
     if (!_formKey.currentState!.validate()) {
       _mostrarErro('Preencha todos os campos obrigatórios do formulário.');
@@ -170,16 +161,16 @@ class _CadastroPetViewState extends State<CadastroPetView> {
 
     String anuncianteNome = '';
     try {
-      final docUsuario = await FirebaseFirestore.instance
-          .collection('usuarios')
-          .doc(anuncianteId)
-          .get();
-      if (docUsuario.exists && docUsuario.data() != null) {
-        final dados = docUsuario.data()!;
-        anuncianteNome =
-            dados['nome'] ?? dados['name'] ?? dados['nomeCompleto'] ?? '';
+      final perfil = await UsuarioRepositoryImpl().buscarPorId(anuncianteId);
+      anuncianteNome = perfil?.nome ?? '';
+      if (perfil == null || !perfil.ehAnunciante) {
+        if (mounted) _mostrarErro('Atualize seu perfil para anunciar animais.');
+        return;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) _mostrarErro('Não foi possível validar seu perfil.');
+      return;
+    }
 
     final tamanhoFotos = _fotosBytes.fold<int>(
       0,
@@ -192,11 +183,10 @@ class _CadastroPetViewState extends State<CadastroPetView> {
       return;
     }
 
+    if (!mounted) return;
     final controller = context.read<HomeController>();
 
     try {
-      final fotosEmBase64 = await _converterFotosParaBase64();
-
       final statusSaudeCalculado = PetModel.montarStatusSaude(
         castrado: isCastrado,
         vacinado: isVacinado,
@@ -213,14 +203,12 @@ class _CadastroPetViewState extends State<CadastroPetView> {
         raca: _racaController.text.trim(),
         descricao: _descricaoController.text.trim(),
         localizacao: '${_cidadeController.text.trim()}, $estadoSelecionado',
-        fotoBase64: fotosEmBase64.isNotEmpty ? fotosEmBase64.first : '',
-        fotosBase64: fotosEmBase64,
         adotado: false,
         anuncianteId: anuncianteId,
         usuarioNome: anuncianteNome,
       );
 
-      final sucesso = await controller.cadastrarAnimal(novoPet);
+      final sucesso = await controller.salvarComFotos(novoPet, _fotosBytes);
 
       if (!mounted) return;
 

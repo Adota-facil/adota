@@ -16,9 +16,12 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compacto = MediaQuery.sizeOf(context).width < 380;
     return AppBar(
       toolbarHeight: 80,
-      leadingWidth: mostrarBotaoVoltar ? 180 : 140,
+      leadingWidth: compacto
+          ? (mostrarBotaoVoltar ? 126 : 100)
+          : (mostrarBotaoVoltar ? 180 : 140),
       backgroundColor: Colors.white,
       leading: Center(
         child: mostrarBotaoVoltar
@@ -48,6 +51,8 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
               )
             : Text(
                 leadingName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -55,16 +60,16 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
       ),
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Image.asset("assets/image/Parceiros.png", height: 70, width: 70),
-        ],
+      title: Image.asset(
+        'assets/image/Parceiros.png',
+        height: 70,
+        width: 70,
+        fit: BoxFit.contain,
       ),
       centerTitle: true,
       actions: [
         SizedBox(
-          width: 46,
+          width: compacto ? 40 : 46,
           child: Consumer<NotificacaoController>(
             builder: (context, notificacao, _) {
               final count = notificacao.naoLidas;
@@ -122,7 +127,7 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
             },
           ),
         ),
-        const SizedBox(width: 76, child: AvatarButton()),
+        SizedBox(width: compacto ? 62 : 76, child: const AvatarButton()),
       ],
     );
   }

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 
 import 'package:adota_facil/models/repositories/auth_repository.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
@@ -37,17 +39,21 @@ class AuthController extends ChangeNotifier {
     String? cidade,
     String? fotoUrl,
     String? fotoBase64,
+    Uint8List? fotoBytes,
   }) async {
     _setCarregando(true);
     try {
+      final imagemPrivada = fotoBytes == null
+          ? fotoBase64 ?? ''
+          : EdicaoPerfilRepository.codificarFoto(fotoBytes);
       final uid = await _authRepository.cadastrar(email: email, senha: senha);
       final usuario = UsuarioModel(
         id: uid,
         nome: nome,
         email: email,
         telefone: telefone,
-        fotoUrl: fotoUrl ?? '',
-        fotoBase64: fotoBase64 ?? '',
+        fotoUrl: imagemPrivada.isEmpty ? fotoUrl ?? '' : '',
+        fotoBase64: imagemPrivada,
         tipo: tipo,
         tipoAnunciante: tipoAnunciante,
         estado: estado ?? '',
@@ -117,6 +123,38 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<bool> recuperarSenha({required String email}) async {
+    if (_carregando) return false;
+    final endereco = email.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(endereco)) {
+      _erro = 'Informe um e-mail válido.';
+      notifyListeners();
+      return false;
+    }
+    _setCarregando(true);
+    try {
+      await _authRepository.recuperarSenha(email: endereco);
+      _erro = null;
+      return true;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'user-disabled') {
+        _erro = null;
+        return true;
+      }
+      _erro = switch (e.code) {
+        'too-many-requests' => 'Muitas tentativas. Tente novamente mais tarde.',
+        'operation-not-allowed' => 'A recuperação de senha está indisponível no momento.',
+        _ => _mensagemDeErro(e),
+      };
+      return false;
+    } catch (e) {
+      _erro = _mensagemDeErro(e);
+      return false;
+    } finally {
+      _setCarregando(false);
+    }
+  }
+
   Future<void> logout() async {
     await _authRepository.logout();
     notifyListeners();
@@ -148,7 +186,6 @@ class AuthController extends ChangeNotifier {
 
     _setCarregando(true);
     try {
-      await _usuarioRepository.deletar(uid);
       await _authRepository.excluirConta(senha: senha);
       _erro = null;
       notifyListeners();
@@ -162,6 +199,9 @@ class AuthController extends ChangeNotifier {
   }
 
   String _mensagemDeErro(Object e) {
+    if (e is ArgumentError && e.message is String) {
+      return e.message as String;
+    }
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'email-already-in-use':

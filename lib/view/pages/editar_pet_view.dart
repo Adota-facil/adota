@@ -6,6 +6,7 @@ import 'package:adota_facil/view/constants/pet_constantes.dart';
 import 'package:adota_facil/view/widgets/dropdown_formulario.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:adota_facil/view/widgets/ajuste_foto_widget.dart';
@@ -32,6 +33,9 @@ class _EditarPetViewState extends State<EditarPetView> {
   final List<XFile> _fotosSelecionadas = [];
   final List<Uint8List> _fotosBytes = [];
 
+  bool _carregandoFotos = false;
+  bool _fotosAlteradas = false;
+  String? _erroFotos;
   late bool isCastrado;
   late bool isVacinado;
 
@@ -96,6 +100,30 @@ class _EditarPetViewState extends State<EditarPetView> {
         _fotosSelecionadas.add(XFile.fromData(bytes, mimeType: 'image/jpeg'));
       } catch (_) {}
     }
+    if (_fotosBytes.isNotEmpty) {
+      _fotosAlteradas = true;
+    } else if (widget.pet.fotos.isNotEmpty || widget.pet.fotoUrl.isNotEmpty) {
+      _carregarFotosDoStorage();
+    }
+  }
+
+  Future<void> _carregarFotosDoStorage() async {
+    setState(() { _carregandoFotos = true; _erroFotos = null; });
+    try {
+      final urls = widget.pet.fotos.isNotEmpty ? widget.pet.fotos : [widget.pet.fotoUrl];
+      final fotos = <Uint8List>[];
+      for (final url in urls) {
+        final bytes = await ArmazenamentoFotosService.baixar(url);
+        fotos.add(bytes);
+      }
+      if (!mounted) return;
+      setState(() {
+        _fotosBytes..clear()..addAll(fotos);
+        _fotosSelecionadas..clear()..addAll(fotos.map((b) => XFile.fromData(b, mimeType: 'image/jpeg')));
+      });
+    } catch (_) {
+      if (mounted) setState(() => _erroFotos = 'Não foi possível carregar as fotos existentes.');
+    } finally { if (mounted) setState(() => _carregandoFotos = false); }
   }
 
   @override
@@ -168,6 +196,7 @@ class _EditarPetViewState extends State<EditarPetView> {
         );
 
         setState(() {
+          _fotosAlteradas = true;
           _fotosSelecionadas.add(xFileCortado);
           _fotosBytes.add(imagemCortadaBytes);
         });
@@ -179,6 +208,7 @@ class _EditarPetViewState extends State<EditarPetView> {
 
   void _removerFoto(int index) {
     setState(() {
+      _fotosAlteradas = true;
       _fotosSelecionadas.removeAt(index);
       _fotosBytes.removeAt(index);
     });
@@ -189,21 +219,14 @@ class _EditarPetViewState extends State<EditarPetView> {
     if (especieSelecionada == null) erros.add('Selecione a espécie do pet');
     if (porteSelecionado == null) erros.add('Selecione o porte do pet');
     if (estadoSelecionado == null) erros.add('Selecione o estado');
-    if (_fotosSelecionadas.isEmpty) {
+    if (_fotosSelecionadas.isEmpty && (widget.pet.fotos.isEmpty && widget.pet.fotoUrl.isEmpty || _fotosAlteradas)) {
       erros.add('Adicione pelo menos uma foto do pet');
     }
     return erros;
   }
 
-  Future<List<String>> _converterFotosParaBase64() async {
-    List<String> listaBase64 = [];
-    for (var bytes in _fotosBytes) {
-      listaBase64.add(base64Encode(bytes));
-    }
-    return listaBase64;
-  }
-
   Future<void> _salvarAlteracoes() async {
+    if (_carregandoFotos) return;
     if (!_formKey.currentState!.validate()) {
       _mostrarErro('Preencha todos os campos obrigatórios do formulário.');
       return;
@@ -229,8 +252,6 @@ class _EditarPetViewState extends State<EditarPetView> {
     final controller = context.read<HomeController>();
 
     try {
-      final fotosEmBase64 = await _converterFotosParaBase64();
-
       final statusSaudeCalculado = PetModel.montarStatusSaude(
         castrado: isCastrado,
         vacinado: isVacinado,
@@ -246,11 +267,9 @@ class _EditarPetViewState extends State<EditarPetView> {
         raca: _racaController.text.trim(),
         descricao: _descricaoController.text.trim(),
         localizacao: '${_cidadeController.text.trim()}, $estadoSelecionado',
-        fotoBase64: fotosEmBase64.isNotEmpty ? fotosEmBase64.first : '',
-        fotosBase64: fotosEmBase64,
       );
 
-      final sucesso = await controller.cadastrarAnimal(petAtualizado);
+      final sucesso = await controller.salvarComFotos(petAtualizado, _fotosAlteradas ? _fotosBytes : [], atualizar: true);
 
       if (!mounted) return;
 
@@ -280,6 +299,14 @@ class _EditarPetViewState extends State<EditarPetView> {
   }
 
   Widget _construirGradeFotos() {
+    if (_carregandoFotos) return const Center(child: CircularProgressIndicator());
+    if (_erroFotos != null) {
+      return Column(children: [
+        Text(_erroFotos!),
+        const Text('Você pode salvar outros dados sem alterar as fotos.'),
+        TextButton(onPressed: _carregarFotosDoStorage, child: const Text('Tentar carregar novamente')),
+      ]);
+    }
     final temFotoPrincipal = _fotosBytes.isNotEmpty;
 
     return Padding(

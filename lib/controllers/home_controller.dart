@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/controllers/home_controller_interfaces.dart';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
@@ -32,6 +35,12 @@ class HomeController extends ChangeNotifier
   });
 
   List<PetModel> _animais = [];
+  Object? _cursor;
+  bool _temMais = false;
+  bool _carregandoMais = false;
+  int _geracao = 0;
+  bool get temMais => _temMais;
+  bool get carregandoMais => _carregandoMais;
 
   @override
   List<PetModel> get animais => List.unmodifiable(_animais);
@@ -52,11 +61,9 @@ class HomeController extends ChangeNotifier
   @override
   bool get salvando => _salvando;
 
-  Null get curiosidades => null;
-
   @override
   Future<void> carregarAnimais() => _executarComCarregando(() async {
-    _animais = await _repository.buscarAnimais();
+    await _buscarPrimeiraPagina(_categoriaSelecionada);
     _aoAtualizarAnimais?.call(_animais);
   }, _erroCarregarAnimais);
 
@@ -65,11 +72,49 @@ class HomeController extends ChangeNotifier
     _categoriaSelecionada = categoria;
     _analytics.logFiltroCategoriaUsado(categoria: categoria);
     return _executarComCarregando(
-      () async => _animais = categoria == categoriaTodos
-          ? await _repository.buscarAnimais()
-          : await _repository.buscarPorCategoria(categoria),
+      () => _buscarPrimeiraPagina(categoria),
       _erroFiltrarCategoria,
     );
+  }
+
+  Future<void> _buscarPrimeiraPagina(String categoria) async {
+    final geracao = ++_geracao;
+    final repo = _repository;
+    if (repo is AnimalPaginadoRepository) {
+      final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: categoria == categoriaTodos ? null : categoria);
+      if (geracao != _geracao) return;
+      _animais = pagina.animais;
+      _cursor = pagina.cursor;
+      _temMais = pagina.temMais;
+    } else {
+      final animais = categoria == categoriaTodos ? await repo.buscarAnimais() : await repo.buscarPorCategoria(categoria);
+      if (geracao != _geracao) return;
+      _animais = animais;
+      _cursor = null;
+      _temMais = false;
+    }
+  }
+
+  Future<void> carregarMais() async {
+    final repo = _repository;
+    if (repo is! AnimalPaginadoRepository || _carregando || _carregandoMais || !_temMais) return;
+    final geracao = _geracao;
+    _carregandoMais = true;
+    notifyListeners();
+    try {
+      final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: _categoriaSelecionada == categoriaTodos ? null : _categoriaSelecionada, cursor: _cursor);
+      if (geracao != _geracao) return;
+      final ids = _animais.map((a) => a.id).toSet();
+      _animais = [..._animais, ...pagina.animais.where((a) => !ids.contains(a.id))];
+      _cursor = pagina.cursor;
+      _temMais = pagina.temMais;
+      _erro = null;
+    } catch (_) {
+      _erro = _erroCarregarAnimais;
+    } finally {
+      _carregandoMais = false;
+      notifyListeners();
+    }
   }
 
   @override
@@ -77,6 +122,15 @@ class HomeController extends ChangeNotifier
 
   @override
   Future<bool> cadastrarAnimal(PetModel animal, {File? arquivoFoto}) async {
+    if (adotaApiPython && arquivoFoto != null) {
+      try {
+        return await salvarComFotos(animal, [await arquivoFoto.readAsBytes()]);
+      } on FileSystemException {
+        _erro = _erroCadastrarAnimal;
+        notifyListeners();
+        return false;
+      }
+    }
     _salvando = true;
     notifyListeners();
     try {
@@ -92,6 +146,43 @@ class HomeController extends ChangeNotifier
     } catch (e) {
       _erro = _erroCadastrarAnimal;
       notifyListeners();
+      return false;
+    } finally {
+      _salvando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> salvarComFotos(PetModel animal, List<Uint8List> fotos, {bool atualizar = false}) async {
+    if (_salvando) return false;
+    _salvando = true;
+    notifyListeners();
+    FotosEnviadas? enviadas;
+    var persistido = false;
+    try {
+      final id = animal.id.isNotEmpty ? animal.id : _repository.gerarNovoId();
+      var pet = animal.copyWith(id: id);
+      if (fotos.isNotEmpty) {
+        enviadas = await ArmazenamentoFotosService().salvar(uid: animal.anuncianteId, pasta: 'pets/${animal.anuncianteId}/$id', fotos: fotos);
+        pet = pet.copyWith(fotoUrl: enviadas.urls.first, fotos: enviadas.urls, fotoBase64: '', fotosBase64: []);
+      } else if (!atualizar) {
+        throw ArgumentError('Adicione uma foto.');
+      }
+      if (atualizar) {
+        await _repository.atualizarAnimal(pet);
+      } else {
+        await _repository.cadastrarAnimal(pet);
+      }
+      persistido = true;
+      await carregarAnimais();
+      if (!atualizar) {
+        try { await _analytics.logPetCadastrado(especie: pet.especie); } catch (_) {}
+      }
+      _erro = null;
+      return true;
+    } catch (_) {
+      if (!persistido) await enviadas?.limpar();
+      _erro = atualizar ? 'Não foi possível atualizar o animal.' : _erroCadastrarAnimal;
       return false;
     } finally {
       _salvando = false;

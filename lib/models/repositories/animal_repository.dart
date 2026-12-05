@@ -18,12 +18,35 @@ abstract class AnimalWriter {
 
 abstract class AnimalRepository implements AnimalReader, AnimalWriter {}
 
-class AnimalRepositoryImpl implements AnimalRepository {
+class PaginaAnimais {
+  final List<PetModel> animais;
+  final Object? cursor;
+  final bool temMais;
+  const PaginaAnimais(this.animais, this.cursor, this.temMais);
+}
+
+abstract class AnimalPaginadoRepository {
+  Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor});
+}
+
+class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository {
   final FirebaseFirestore _firestore;
   static const String _colecao = 'animais';
 
   AnimalRepositoryImpl({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  @override
+  Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor}) async {
+    Query<Map<String, dynamic>> consulta = _firestore.collection(_colecao);
+    if (categoria != null) consulta = consulta.where('especie', isEqualTo: categoria);
+    consulta = consulta.orderBy('criadoEm', descending: true);
+    if (cursor is DocumentSnapshot<Map<String,dynamic>>) consulta = consulta.startAfterDocument(cursor);
+    final snapshot = await consulta.limit(26).get();
+    final docs = snapshot.docs.take(25).toList();
+    return PaginaAnimais(docs.map((d)=>PetModel.fromFirestore(d.data(),d.id)).toList(),
+      docs.isEmpty ? cursor : docs.last, snapshot.docs.length > 25);
+  }
 
   @override
   Future<List<PetModel>> buscarAnimais() async {
@@ -103,20 +126,34 @@ class AnimalRepositoryImpl implements AnimalRepository {
     await _firestore
         .collection(_colecao)
         .doc(animal.id)
-        .update(animal.toFirestore());
+        .update(animal.toFirestore()..remove('adotado')..remove('criadoEm'));
   }
 
   @override
-  Future<void> marcarComoAdotado(String id, bool adotado) {
-    return _firestore.collection(_colecao).doc(id).update({
-      'adotado': adotado,
-      'atualizadoEm': FieldValue.serverTimestamp(),
+  Future<void> marcarComoAdotado(String id, bool adotado) async {
+    final ref = _firestore.collection(_colecao).doc(id);
+    await _firestore.runTransaction((transaction) async {
+      final doc = await transaction.get(ref);
+      if (!doc.exists) throw StateError('Animal não encontrado.');
+      if ((doc.data()?['adotado'] == true) == adotado) return;
+      transaction.update(ref, {
+        'adotado': adotado,
+        'adotadoEm': adotado ? FieldValue.serverTimestamp() : FieldValue.delete(),
+        'atualizadoEm': FieldValue.serverTimestamp(),
+      });
     });
   }
 
   @override
-  Future<void> excluirAnimal(String id) {
-    return _firestore.collection(_colecao).doc(id).delete();
+  Future<void> excluirAnimal(String id) async {
+    final ativo = _firestore.collection(_colecao).doc(id);
+    final arquivo = _firestore.collection('animaisArquivados').doc(id);
+    await _firestore.runTransaction((t) async {
+      final doc = await t.get(ativo);
+      if (!doc.exists) throw StateError('Animal não encontrado.');
+      t.set(arquivo, {...doc.data()!, 'arquivadoEm': FieldValue.serverTimestamp()});
+      t.delete(ativo);
+    });
   }
 
   @override

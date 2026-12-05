@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: adota-facil-api-homologacao
+    runtime: python
+    plan: free
+    branch: feature/refatoracao-dashboard
+    autoDeployTrigger: off
+    rootDir: api_python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn adota.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: ADOTA_FIREBASE_PROJECT
+        value: adota-facil-8c2b9
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/adota-firebase.json
+      - key: ADOTA_SOMENTE_LEITURA
+        value: "1"
+      - key: ADOTA_FCM
+        value: "0"

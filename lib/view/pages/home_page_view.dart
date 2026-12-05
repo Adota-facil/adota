@@ -64,50 +64,13 @@ class HomePageView extends StatelessWidget {
                   bottom: -20,
                   left: 0,
                   right: 0,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      ElevatedButton(
-                        onPressed: onAdoteAgora,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4998E5),
-                          elevation: 4,
-                        ),
-                        child: Row(
-                          children: const [
-                            Text(
-                              "Adote agora",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(width: 7),
-                            Icon(Icons.favorite, color: Colors.white),
-                          ],
-                        ),
-                      ),
-                      ElevatedButton(
-                        onPressed: onAnunciarPet,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFEAA62),
-                          elevation: 4,
-                        ),
-                        child: Row(
-                          children: const [
-                            Text(
-                              "Anunciar Pet",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(width: 7),
-                            Icon(Icons.pets, color: Colors.white),
-                          ],
-                        ),
-                      ),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(children: [
+                      Expanded(child: _AcaoInicial(titulo: 'Adote agora', icone: Icons.favorite, cor: const Color(0xFF4998E5), onPressed: onAdoteAgora)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _AcaoInicial(titulo: 'Anunciar Pet', icone: Icons.pets, cor: const Color(0xFFFEAA62), onPressed: onAnunciarPet)),
+                    ]),
                   ),
                 ),
               ],
@@ -141,21 +104,9 @@ class HomePageView extends StatelessWidget {
                 }).toList(),
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 20),
-                  child: Text(
-                    "Buscar por Categoria",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF4998E5),
-                      fontSize: 25,
-                    ),
-                  ),
-                ),
-              ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Text('Buscar por Categoria', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4998E5), fontSize: 25)),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -216,7 +167,7 @@ class HomePageView extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.auto_awesome, size: 20),
-                label: const Text("Curiosidades"),
+                label: const Text("Adoção responsável"),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4998E5),
                   foregroundColor: Colors.white,
@@ -296,4 +247,22 @@ class _ListaDePets extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AcaoInicial extends StatelessWidget {
+  final String titulo;
+  final IconData icone;
+  final Color cor;
+  final VoidCallback? onPressed;
+  const _AcaoInicial({required this.titulo, required this.icone, required this.cor, this.onPressed});
+  @override
+  Widget build(BuildContext context) => ElevatedButton(
+    onPressed: onPressed,
+    style: ElevatedButton.styleFrom(backgroundColor: cor, foregroundColor: Colors.white, elevation: 4, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
+    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Flexible(child: Text(titulo, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
+      const SizedBox(width: 4),
+      Icon(icone, size: 18),
+    ]),
+  );
 }

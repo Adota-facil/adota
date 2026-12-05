@@ -15,7 +15,6 @@ class BasePageView extends StatefulWidget {
 }
 
 class _BasePageViewState extends State<BasePageView> {
-  static const double _alturaNav = 140;
   static const double _limiarParaAlternar = 8.0;
 
   int _currentIndex = 0;
@@ -128,15 +127,24 @@ class _BasePageViewState extends State<BasePageView> {
                 const ConfigView(),
               ],
             ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutCubic,
+            Positioned(
               left: 0,
               right: 0,
-              bottom: _mostrarNav ? 0 : -_alturaNav,
-              child: CustomBottomNav(
-                currentIndex: _currentIndex,
-                onTap: _onBottomNavTap,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: !_mostrarNav,
+                child: ExcludeSemantics(
+                  excluding: !_mostrarNav,
+                  child: AnimatedSlide(
+                    offset: _mostrarNav ? Offset.zero : const Offset(0, 1),
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    child: CustomBottomNav(
+                      currentIndex: _currentIndex,
+                      onTap: _onBottomNavTap,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

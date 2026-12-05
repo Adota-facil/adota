@@ -19,7 +19,7 @@ class _AvatarButtonState extends State<AvatarButton> {
   String? _usuarioId;
 
   Stream<UsuarioModel?>? _obterStreamUsuario(String? usuarioId) {
-    if (usuarioId == null) return null;
+    if (usuarioId == null) { _streamUsuario = null; _usuarioId = null; return null; }
 
     if (_streamUsuario == null || _usuarioId != usuarioId) {
       _usuarioId = usuarioId;
@@ -60,9 +60,8 @@ class _AvatarButtonState extends State<AvatarButton> {
         stream: streamUsuario,
         builder: (context, snapshot) {
           final usuario = snapshot.data;
-          final nome = snapshot.hasError
-              ? FirebaseAuth.instance.currentUser?.displayName
-              : usuario?.nome ?? FirebaseAuth.instance.currentUser?.displayName;
+          final nomeAuth = authController.logado ? FirebaseAuth.instance.currentUser?.displayName : null;
+          final nome = usuario?.nome ?? nomeAuth;
           final primeiroNome = _primeiroNome(nome);
 
           final temFoto =
@@ -87,8 +86,8 @@ class _AvatarButtonState extends State<AvatarButton> {
                           ),
                         )
                       : PetImageWidget(
-                          fotoBase64: usuario?.fotoBase64 ?? '',
-                          fotoUrl: usuario?.fotoUrl ?? '',
+                          fotoBase64: usuario.fotoBase64,
+                          fotoUrl: usuario.fotoUrl,
                           fit: BoxFit.cover,
                         ),
                 ),

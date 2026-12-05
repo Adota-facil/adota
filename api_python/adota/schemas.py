@@ -1,0 +1,51 @@
+from enum import Enum
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+Identificador = Annotated[str, StringConstraints(pattern=r"^[^/\x00-\x1f\x7f]+$", min_length=1, max_length=150)]
+UrlFoto = Annotated[str, StringConstraints(max_length=4096)]
+TextoCurto = Annotated[str, StringConstraints(max_length=120)]
+
+
+class ErroAdota(Exception):
+    def __init__(self, status: int, mensagem: str):
+        self.status = status
+        self.mensagem = mensagem
+
+
+class AnimalDados(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    nome: Annotated[str, StringConstraints(min_length=1, max_length=180)]
+    especie: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    statusSaude: Annotated[str, StringConstraints(max_length=500)] = ""
+    idade: TextoCurto = ""
+    porte: TextoCurto = ""
+    genero: TextoCurto = "macho"
+    raca: Annotated[str, StringConstraints(max_length=180)] = ""
+    descricao: Annotated[str, StringConstraints(max_length=5000)] = ""
+    localizacao: Annotated[str, StringConstraints(max_length=300)] = ""
+    fotoUrl: UrlFoto = ""
+    fotos: list[UrlFoto] = Field(default_factory=list, max_length=5)
+
+
+class AnimalNovo(AnimalDados):
+    id: Identificador
+
+
+class Adocao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    adotado: bool = Field(strict=True)
+
+
+class Motivo(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    motivo: str = Field(min_length=5, max_length=500)
+
+
+class GrupoAdmin(str, Enum):
+    usuarios = "usuarios"
+    animais = "animais"
+    denuncias = "denuncias"
+    auditoria = "auditoria"

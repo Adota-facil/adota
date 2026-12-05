@@ -94,7 +94,7 @@ class _AjusteFotoState extends State<AjusteFoto> {
                 () => _otimizarImagem(result.croppedImage),
               );
 
-              if (!mounted) return;
+              if (!context.mounted) return;
               Navigator.of(context).pop(bytesOtimizados);
             } else if (result is CropFailure) {
               setState(() {

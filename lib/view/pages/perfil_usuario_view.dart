@@ -1,15 +1,18 @@
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/controllers/perfil_usuario_controller.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
+import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/view/pages/login_view.dart';
+import 'package:adota_facil/view/pages/editar_perfil_view.dart';
 import 'package:adota_facil/view/pages/meus_anuncios_view.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class PerfilUsuarioView extends StatefulWidget {
-  const PerfilUsuarioView({super.key});
+  final UsuarioRepository? repositorio;
+  const PerfilUsuarioView({super.key, this.repositorio});
 
   @override
   State<PerfilUsuarioView> createState() => _PerfilUsuarioViewState();
@@ -24,10 +27,10 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
   @override
   void initState() {
     super.initState();
-    _usuarioRepository = UsuarioRepositoryImpl();
+    _usuarioRepository = widget.repositorio ?? UsuarioRepositoryImpl();
     _controller = PerfilUsuarioController(
       context.read<AuthController>(),
-      _usuarioRepository,
+      EdicaoPerfilRepository(),
     );
   }
 
@@ -76,9 +79,12 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
               children: [
                 Icon(icone, color: Colors.blue, size: 20),
                 const SizedBox(width: 12),
-                Text(
-                  valor,
-                  style: const TextStyle(fontSize: 15, color: Colors.black54),
+                Expanded(
+                  child: Text(
+                    valor,
+                    softWrap: true,
+                    style: const TextStyle(fontSize: 15, color: Colors.black54),
+                  ),
                 ),
               ],
             ),
@@ -92,7 +98,7 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -320,12 +326,22 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
               ],
             ),
             const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF9737)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EditarPerfilView(usuario: usuario))),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Editar perfil'),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (usuario.ehAnunciante) ...[
               SizedBox(
                 width: double.infinity,
-                height: 50,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 50),
                     side: const BorderSide(color: Color(0xFFEF9737)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -352,9 +368,9 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
             ],
             SizedBox(
               width: double.infinity,
-              height: 50,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 50),
                   side: const BorderSide(color: Colors.red),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),

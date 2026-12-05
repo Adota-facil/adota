@@ -1,0 +1,224 @@
+import base64
+import io
+import os
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from firebase_admin import auth
+from PIL import Image
+
+from adota.main import app, firebase
+
+pytestmark = pytest.mark.skipif(os.environ.get("ADOTA_INTEGRACAO") != "1", reason="Exige emuladores Firebase locais.")
+
+
+def entrar(perfil, admin=False):
+    projeto = firebase()
+    assert projeto.demo
+    senha = "apenas-no-emulador-2026!"
+    conta = auth.create_user(email=f"{uuid4().hex}@example.test", password=senha, app=projeto.app)
+    if admin:
+        auth.set_custom_user_claims(conta.uid, {"admin": True}, app=projeto.app)
+    projeto.db.collection("usuarios").document(conta.uid).set(perfil)
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    resposta = httpx.post(
+        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword",
+        params={"key": "fake-api-key"},
+        json={"email": conta.email, "password": senha, "returnSecureToken": True},
+    )
+    resposta.raise_for_status()
+    return conta.uid, {"Authorization": "Bearer " + resposta.json()["idToken"]}
+
+
+def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
+    projeto = firebase()
+    assert projeto.demo
+    monkeypatch.setenv("ADOTA_MEDIA_DEMO", str(tmp_path))
+    tutor, cabecalho = entrar({"nome": "Tutor", "tipo": "anunciante", "telefone": "87912345678"})
+    _, outro = entrar({"nome": "Outro tutor", "tipo": "anunciante"})
+    _, admin = entrar({"nome": "Admin", "tipo": "adotante"}, admin=True)
+    animal = uuid4().hex
+    foto = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(foto, format="JPEG")
+
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        upload = cliente.post("/fotos", params={"animal": animal}, headers=cabecalho, content=foto.getvalue())
+        assert upload.status_code == 200, upload.text
+        midia = upload.json()
+        dados = {"id": animal, "nome": "Lua", "especie": "Gato", "fotoUrl": midia["url"], "fotos": [midia["url"]]}
+        assert cliente.post("/animais", headers=outro, json=dados).status_code == 400
+        resposta = cliente.post("/animais", headers=cabecalho, json=dados)
+        assert resposta.status_code == 200, resposta.text
+        assert projeto.db.collection("animais").document(animal).get().get("notificacaoViaApi") is True
+        assert cliente.get("/animais", params={"anunciante": tutor}).json()["itens"][0]["id"] == animal
+        assert cliente.get(f"/midias/{midia['id']}").status_code == 200
+        assert cliente.delete(f"/fotos/{midia['id']}", headers=cabecalho).status_code == 409
+        assert cliente.get(f"/animais/{animal}/contato", headers=outro).json()["telefone"] == "5587912345678"
+        assert cliente.patch(f"/animais/{animal}/adocao", headers=outro, json={"adotado": True}).status_code == 403
+        assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": True}).status_code == 200
+        assert cliente.get(f"/animais/{animal}/contato", headers=outro).status_code == 404
+        assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": False}).status_code == 200
+        resposta = cliente.get("/dashboard/resumo", headers=admin)
+        assert resposta.status_code == 200, resposta.text
+        registro = projeto.db.collection("animais").document(animal).get().get("historicoAdocaoApiId")
+        transicao = projeto.db.collection("historicoAdocoes").document(registro).get()
+        assert transicao.get("acao") == "reabertura"
+        transicoes = resposta.json()["transicoes"][-1]
+        assert transicoes["adocoes"] >= 1 and transicoes["reaberturas"] >= 1
+        assert cliente.get("/admin/usuarios", headers=admin).status_code == 200
+        assert cliente.post(f"/admin/usuarios/{tutor}/bloquear", headers=admin, json={"motivo": "Teste de moderação"}).status_code == 200
+        assert cliente.get(f"/animais/{animal}/contato", headers=cabecalho).status_code in (401, 403)
+        assert cliente.post(f"/admin/usuarios/{tutor}/desbloquear", headers=admin, json={"motivo": "Teste de liberação"}).status_code == 200
+        assert cliente.post(f"/admin/animais/{animal}/arquivar", headers=admin, json={"motivo": "Teste de moderação"}).status_code == 200
+
+        uid_exclusao, sessao = entrar({
+            "nome": "Conta de teste", "tipo": "anunciante",
+            "fotoBase64": base64.b64encode(foto.getvalue()).decode(),
+        })
+        assert cliente.post("/fotos", content=foto.getvalue(), headers=sessao).status_code == 422
+        upload = cliente.post("/fotos", params={"animal": uuid4().hex},
+                              content=foto.getvalue(), headers=sessao)
+        assert upload.status_code == 200, upload.text
+        apagou = cliente.post("/contas/excluir", headers=sessao)
+        assert apagou.status_code == 200, apagou.text
+        assert not projeto.db.collection("usuarios").document(uid_exclusao).get().exists
+        assert cliente.get(f"/midias/{upload.json()['id']}").status_code == 404
+
+def test_recuperacao_senha_auth_emulado():
+    projeto = firebase()
+    assert projeto.demo
+    email = f"{uuid4().hex}@example.test"
+    antiga = "senha-antiga-2026!"
+    nova = "senha-nova-2026!"
+    conta = auth.create_user(email=email, password=antiga, app=projeto.app)
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    origem = f"http://{host}"
+    api = f"{origem}/identitytoolkit.googleapis.com/v1/accounts"
+    chave = {"key": "fake-api-key"}
+    try:
+        solicitacao = httpx.post(
+            f"{api}:sendOobCode", params=chave,
+            json={"requestType": "PASSWORD_RESET", "email": email},
+        )
+        solicitacao.raise_for_status()
+        codigos = httpx.get(f"{origem}/emulator/v1/projects/{projeto.projeto}/oobCodes")
+        codigos.raise_for_status()
+        codigo = next(c["oobCode"] for c in codigos.json()["oobCodes"]
+                      if c["email"] == email and c["requestType"] == "PASSWORD_RESET")
+        alteracao = httpx.post(f"{api}:resetPassword", params=chave,
+                               json={"oobCode": codigo, "newPassword": nova})
+        alteracao.raise_for_status()
+        def login(senha):
+            return httpx.post(f"{api}:signInWithPassword", params=chave,
+                              json={"email": email, "password": senha, "returnSecureToken": True})
+        assert login(antiga).status_code == 400
+        assert login(nova).status_code == 200
+        assert httpx.post(f"{api}:resetPassword", params=chave,
+                          json={"oobCode": codigo, "newPassword": antiga}).status_code == 400
+    finally:
+        auth.delete_user(conta.uid, app=projeto.app)
+
+
+def test_migracao_cloudinary_preserva_base64_e_registra_midia(monkeypatch):
+    import hashlib
+    from adota.migrar_cloudinary import copiar, plano
+    projeto = firebase()
+    assert projeto.demo
+    uid, _ = entrar({"nome": "Tutor sintético", "tipo": "anunciante"})
+    ref = projeto.db.collection("animais").document(uuid4().hex)
+    imagem = io.BytesIO()
+    Image.new("RGB", (16, 16), "blue").save(imagem, format="PNG")
+    original = imagem.getvalue()
+    b64 = base64.b64encode(original).decode()
+    ref.set({"nome": "Animal sintético", "anuncianteId": uid, "fotoBase64": b64})
+    urls = []
+
+    def upload(arquivo, **opcoes):
+        assert arquivo.read() == original
+        assert opcoes["overwrite"] is False
+        url = "https://res.cloudinary.com/demo/image/upload/" + opcoes["public_id"] + ".png"
+        urls.append(url)
+        return {"secure_url": url}
+
+    def conferir(url, bytes_originais):
+        assert url in urls and bytes_originais == original
+
+    monkeypatch.setattr("cloudinary.uploader.upload", upload)
+    monkeypatch.setattr("adota.migrar_cloudinary.conferir_url", conferir)
+    snapshot = ref.get()
+    copiar(snapshot, projeto.db, plano(snapshot.to_dict()))
+    depois = ref.get().to_dict()
+    assert depois["fotoBase64"] == b64
+    assert depois["fotoUrl"] == urls[0] and depois["fotos"] == urls
+    resposta = TestClient(app).get(f"/animais/{ref.id}")
+    assert resposta.status_code == 200
+    assert resposta.json()["fotoUrl"] == urls[0] and "fotoBase64" not in resposta.json()
+    identificador = hashlib.sha256(f"{ref.id}:{uid}:{hashlib.sha256(original).hexdigest()}".encode()).hexdigest()[:32]
+    midia = projeto.db.collection("midiasApi").document(identificador).get().to_dict()
+    assert midia["uid"] == uid and midia["animal"] == ref.id
+    assert midia["estado"] == "pronto" and midia["sha256"] == hashlib.sha256(original).hexdigest()
+    with pytest.raises(ValueError, match="Documento alterado"):
+        copiar(snapshot, projeto.db, [original])
+    assert ref.get().to_dict() == depois
+
+
+def test_cadastro_alteracao_de_senha_e_email_verificado():
+    projeto = firebase()
+    assert projeto.demo
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    origem = f"http://{host}"
+    contas = f"{origem}/identitytoolkit.googleapis.com/v1/accounts"
+    codigos = f"{origem}/emulator/v1/projects/{projeto.projeto}/oobCodes"
+    nonce = uuid4().hex
+    atual = f"antes-{nonce}@example.test"
+    novo = f"depois-{nonce}@example.test"
+    senha_inicial = "credencial-inicial-de-teste"
+    senha_nova = "credencial-alterada-de-teste"
+
+    with httpx.Client(params={"key": "fake-api-key"}, timeout=5) as cliente:
+        def login(email, senha):
+            return cliente.post(f"{contas}:signInWithPassword", json={
+                "email": email, "password": senha, "returnSecureToken": True,
+            })
+
+        cadastro = cliente.post(f"{contas}:signUp", json={
+            "email": atual, "password": senha_inicial, "returnSecureToken": True,
+        })
+        cadastro.raise_for_status()
+        uid = cadastro.json()["localId"]
+        try:
+            sessao = login(atual, senha_inicial)
+            sessao.raise_for_status()
+            troca = cliente.post(f"{contas}:update", json={
+                "idToken": sessao.json()["idToken"], "password": senha_nova,
+                "returnSecureToken": True,
+            })
+            troca.raise_for_status()
+            assert login(atual, senha_inicial).status_code == 400
+            sessao = login(atual, senha_nova)
+            sessao.raise_for_status()
+
+            anteriores = cliente.get(codigos)
+            anteriores.raise_for_status()
+            ids = {codigo["oobCode"] for codigo in anteriores.json()["oobCodes"]}
+            solicitacao = cliente.post(f"{contas}:sendOobCode", json={
+                "requestType": "VERIFY_AND_CHANGE_EMAIL",
+                "idToken": sessao.json()["idToken"], "newEmail": novo,
+            })
+            solicitacao.raise_for_status()
+            assert auth.get_user(uid, app=projeto.app).email == atual
+            resposta = cliente.get(codigos)
+            resposta.raise_for_status()
+            codigo = next(codigo["oobCode"] for codigo in resposta.json()["oobCodes"]
+                          if codigo["requestType"] == "VERIFY_AND_CHANGE_EMAIL"
+                          and codigo["oobCode"] not in ids)
+            cliente.post(f"{contas}:update", json={"oobCode": codigo}).raise_for_status()
+            conta = auth.get_user(uid, app=projeto.app)
+            assert conta.email == novo and conta.email_verified
+            assert login(atual, senha_nova).status_code == 400
+            sessao = login(novo, senha_nova)
+            assert sessao.status_code == 200 and sessao.json()["localId"] == uid
+        finally:
+            auth.delete_user(uid, app=projeto.app)
