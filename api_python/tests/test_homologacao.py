@@ -57,3 +57,22 @@ def test_fcm_exige_ativacao_e_respeita_emulador(monkeypatch):
     monkeypatch.setenv("ADOTA_FCM", "1")
     notificar_novo_animal(SimpleNamespace(demo=True), "pet")
     enviar.assert_not_called()
+
+
+def test_todas_as_rotas_de_escrita_bloqueadas_na_homologacao(monkeypatch):
+    monkeypatch.setenv("ADOTA_SOMENTE_LEITURA", "1")
+    repo = Mock(side_effect=AssertionError("Escrita não permitida"))
+    monkeypatch.setitem(app.dependency_overrides, repositorio, repo)
+    rotas = [
+        ("PUT", "/animais/pet"), ("PATCH", "/animais/pet/adocao"),
+        ("POST", "/fotos"), ("DELETE", "/fotos/" + "a" * 32),
+        ("POST", "/admin/usuarios/usuario/bloquear"),
+        ("POST", "/admin/animais/pet/arquivar"),
+        ("POST", "/admin/denuncias/denuncia/resolver"),
+    ]
+    with TestClient(app) as cliente:
+        for metodo, rota in rotas:
+            resposta = cliente.request(metodo, rota)
+            assert resposta.status_code == 503
+            assert resposta.headers["Cache-Control"] == "no-store"
+    repo.assert_not_called()
