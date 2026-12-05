@@ -103,9 +103,7 @@ para calcular históricos; agregações materializadas serão úteis quando a ba
 
 ## Imagens, notificações e exclusão
 
-Novos anúncios e alterações de fotos usam Storage com caminhos por proprietário.
-Fotos legadas em Base64 permanecem legíveis, e imagens existentes não foram migradas em massa.
-O cadastro inicial também envia novas fotos ao Storage. O script de migração abaixo começa em modo somente leitura e exige confirmação explícita para gravar. Registros mistos e arquivados exigem revisão manual.
+Com ADOTA_API_PYTHON=true, novos anúncios e alterações de fotos usam a API Python e Cloudinary com identificadores de mídia por proprietário. O caminho legado usa Firebase Storage, indisponível no plano atual. Fotos legadas em Base64 permanecem legíveis. A migração Cloudinary é documentada em api_python/README.md, exige backup protegido e conferência de cada foto; registros mistos, arquivados e perfis exigem revisão. URLs de mídia públicas do Cloudinary não são uma barreira de acesso: antes de migrar perfis privados, definir acesso autenticado e retenção. Não executar a migração durante a homologação somente leitura.
 Notificações de novos anúncios usam FCM com adesão opcional no Android/iOS. É necessário validar
 permissões e configuração APNs no iOS, e permissão de notificações no Android. Não há suporte push web nesta etapa.
 A exclusão autentica novamente o usuário antes de remover a conta. A Cloud Function remove os dados vinculados, preserva estatísticas sem o dono original e diferencia caminhos atuais e legados das imagens. Valide o gatilho na homologação e monitore falhas de limpeza.
@@ -128,7 +126,7 @@ Faça backup antes de qualquer aplicação e teste em projeto separado. Com cred
 node scripts/migrar-fotos.js PROJETO BUCKET
 ```
 
-O comando acima apenas simula. Após revisar o resultado e obter autorização para o ambiente, use `--apply --confirm=PROJETO`. O script não sobrescreve alterações concorrentes. Não foi executado contra produção.
+O comando acima é legado, apenas simula a migração para Firebase Storage. Não executar no projeto atual, que não dispõe de bucket ativo. Para Cloudinary, consultar api_python/README.md. Não houve migração real nesta rodada.
 
 ## Backup, restauração e implantação
 
@@ -217,3 +215,25 @@ A atualização dessa API não libera as escritas diretas dos clientes Firebase
 nem autoriza alterações nas regras de produção. Antes da entrega, confirme as
 credenciais Cloudinary em ambiente de teste, a assinatura de produção e os
 fluxos de aparelho físico com uma conta de teste, incluindo o e-mail real.
+
+
+## Revisão técnica antes do merge
+
+Validação anterior no commit 081d5672412040fe2cef6d31314153bef6927f1c:
+93 testes aprovados (49 Flutter, 20 Python unitários, 2 integração Python,
+11 Node unitários e 11 integração Firebase). Auditorias npm e pip-audit
+sem vulnerabilidades conhecidas. Diagnóstico Cloudinary real: autenticação,
+upload de imagem sintética, comparação byte a byte e exclusão aprovados.
+Inventário sem escrita: 16 anúncios, 13 elegíveis, 18 fotos elegíveis
+(1.186.188 bytes), 3 anúncios para revisão; 13 perfis, 3 com Base64.
+Não interpretar esses dados como confirmação de migração.
+
+A revisão preserva importações Flutter Material e nomes legados nesta rodada
+para evitar mudança de SDK e renomeações que afetem outros integrantes.
+Os avisos informativos de depreciação não são erros de compilação.
+Não suprimir diagnósticos apenas para obter uma contagem zero.
+
+Critérios externos ainda necessários: backup permanente e execução
+administrativa da migração; validação dos casos não elegíveis; teste de
+e-mail real e push somente em conta/dispositivo de teste; homologação
+visual no aparelho; aprovação da equipe. Não gerar APK antes do merge.
