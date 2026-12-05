@@ -396,7 +396,13 @@ class _SerieMensal extends StatefulWidget {
 }
 
 class _SerieMensalState extends State<_SerieMensal> {
-  int _limite = 6;
+  int _pagina = 0;
+
+  @override
+  void didUpdateWidget(covariant _SerieMensal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.dados, widget.dados)) _pagina = 0;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -406,43 +412,74 @@ class _SerieMensalState extends State<_SerieMensal> {
     if (itens.isEmpty) return const Text('Nenhum registro no período.');
     final maximo = itens.fold<num>(1, (max, m) =>
         math.max(max, math.max(_numero(m[widget.chaveA]), _numero(m[widget.chaveB]))));
+    const tamanho = 6;
+    final paginas = (itens.length / tamanho).ceil();
+    final pagina = _pagina.clamp(0, paginas - 1).toInt();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Wrap(spacing: 16, runSpacing: 6, children: [
-        _Legenda(widget.rotuloA, _azul),
-        _Legenda(widget.rotuloB, _verde),
+      Row(children: [
+        Expanded(flex: 2, child: Text('Mês', style: Theme.of(context).textTheme.labelMedium)),
+        Expanded(flex: 3, child: Text(widget.rotuloA, style: const TextStyle(color: _azul, fontWeight: FontWeight.w600))),
+        const SizedBox(width: 8),
+        Expanded(flex: 3, child: Text(widget.rotuloB, style: const TextStyle(color: _verde, fontWeight: FontWeight.w600))),
       ]),
-      const SizedBox(height: 12),
-      for (final m in itens.take(_limite)) ...[
-        Text(m['mes'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        _Barra(widget.rotuloA, m[widget.chaveA], maximo, _azul),
-        _Barra(widget.rotuloB, m[widget.chaveB], maximo, _verde),
-        const Divider(height: 12),
-      ],
-      if (itens.length > 6)
-        Align(
-          alignment: Alignment.center,
-          child: TextButton.icon(
-            onPressed: () => setState(() => _limite = _limite < itens.length ? _limite + 6 : 6),
-            icon: Icon(_limite < itens.length ? Icons.expand_more : Icons.expand_less),
-            label: Text(_limite < itens.length
-                ? 'Ver mais meses (${math.min(_limite, itens.length)}/${itens.length})'
-                : 'Mostrar menos meses'),
-          ),
+      const Divider(),
+      for (final m in itens.skip(pagina * tamanho).take(tamanho))
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(flex: 2, child: Text(m['mes'].toString(), style: Theme.of(context).textTheme.bodySmall)),
+            Expanded(flex: 3, child: _MiniBarra(m[widget.chaveA], maximo, _azul)),
+            const SizedBox(width: 8),
+            Expanded(flex: 3, child: _MiniBarra(m[widget.chaveB], maximo, _verde)),
+          ]),
         ),
+      if (paginas > 1)
+        _Paginador(pagina: pagina, paginas: paginas,
+          descricao: 'meses', onChanged: (v) => setState(() => _pagina = v)),
     ]);
   }
 }
 
-class _Legenda extends StatelessWidget {
-  final String texto;
+class _MiniBarra extends StatelessWidget {
+  final Object? valor;
+  final num maximo;
   final Color cor;
-  const _Legenda(this.texto, this.cor);
+  const _MiniBarra(this.valor, this.maximo, this.cor);
+
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Container(width: 10, height: 10, decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(3))),
-    const SizedBox(width: 6),
-    Text(texto),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(valor?.toString() ?? '—', style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 3),
+      LinearProgressIndicator(
+        value: (_numero(valor) / maximo).clamp(0.0, 1.0).toDouble(),
+        minHeight: 5, color: cor, borderRadius: BorderRadius.circular(4),
+      ),
+    ],
+  );
+}
+
+class _Paginador extends StatelessWidget {
+  final int pagina, paginas;
+  final String descricao;
+  final ValueChanged<int> onChanged;
+  const _Paginador({required this.pagina, required this.paginas,
+    required this.descricao, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    IconButton(
+      tooltip: '$descricao anteriores',
+      onPressed: pagina > 0 ? () => onChanged(pagina - 1) : null,
+      icon: const Icon(Icons.chevron_left),
+    ),
+    Expanded(child: Text('${pagina + 1}/$paginas', textAlign: TextAlign.center)),
+    IconButton(
+      tooltip: 'Mais $descricao',
+      onPressed: pagina + 1 < paginas ? () => onChanged(pagina + 1) : null,
+      icon: const Icon(Icons.chevron_right),
+    ),
   ]);
 }
 
@@ -454,24 +491,30 @@ class _Localidades extends StatefulWidget {
 }
 
 class _LocalidadesState extends State<_Localidades> {
-  int _limite = 5;
+  int _pagina = 0;
+
+  @override
+  void didUpdateWidget(covariant _Localidades oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.dados, widget.dados)) _pagina = 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final dados = widget.dados;
     final itens = (dados is Map ? dados.entries.toList() : <MapEntry>[])
       ..sort((a, b) => _numero(b.value).compareTo(_numero(a.value)));
     if (itens.isEmpty) return const Text('Nenhuma localidade registrada.');
+    const tamanho = 5;
     final maximo = _numero(itens.first.value);
+    final paginas = (itens.length / tamanho).ceil();
+    final pagina = _pagina.clamp(0, paginas - 1).toInt();
     return Column(children: [
-      for (final item in itens.take(_limite))
+      for (final item in itens.skip(pagina * tamanho).take(tamanho))
         _Barra(item.key.toString(), item.value, maximo, _azul),
-      if (itens.length > 5)
-        TextButton(
-          onPressed: () => setState(() => _limite = _limite < itens.length ? _limite + 5 : 5),
-          child: Text(_limite < itens.length
-              ? 'Ver mais localidades (${math.min(_limite, itens.length)}/${itens.length})'
-              : 'Mostrar menos localidades'),
-        ),
+      if (paginas > 1)
+        _Paginador(pagina: pagina, paginas: paginas,
+          descricao: 'localidades', onChanged: (v) => setState(() => _pagina = v)),
     ]);
   }
 }

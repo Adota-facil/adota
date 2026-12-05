@@ -84,19 +84,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('histórico expande em lotes sem perder os meses anteriores', (tester) async {
+  testWidgets('histórico pagina seis meses sem ampliar a lista', (tester) async {
     final repo = DashboardTesteRepository();
     await abrir(tester, repo, 430);
     await aba(tester, 'Histórico');
-    final verMais = find.text('Ver mais meses (6/12)');
-    await tester.scrollUntilVisible(verMais, 300, scrollable: find.descendant(
-      of: find.byType(ListView), matching: find.byType(Scrollable)).first);
-    await tester.tap(verMais);
+    expect(find.text('2026-12'), findsOneWidget);
+    expect(find.text('2026-01'), findsNothing);
+    final mais = find.byTooltip('Mais meses');
+    await tester.ensureVisible(mais);
+    await tester.tap(mais);
     await tester.pumpAndSettle();
-    final menos = find.text('Mostrar menos meses');
-    await tester.scrollUntilVisible(menos, 300, scrollable: find.descendant(
-      of: find.byType(ListView), matching: find.byType(Scrollable)).first);
-    expect(menos, findsOneWidget);
+    expect(find.text('2026-12'), findsNothing);
+    expect(find.text('2026-01'), findsOneWidget);
+    await tester.tap(find.byTooltip('meses anteriores'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-12'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
