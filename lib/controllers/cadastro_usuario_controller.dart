@@ -49,11 +49,7 @@ class CadastroUsuarioController {
   }
 
   Future<bool> cadastrarUsuario() async {
-    if (formKey.currentState!.validate()) {
-      print("Enviando cadastro para o banco de dados...");
-      return true;
-    }
-    return false;
+    return formKey.currentState?.validate() ?? false;
   }
 
   void dispose() {
