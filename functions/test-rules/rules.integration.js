@@ -79,3 +79,22 @@ test('gravações do catálogo público aceitam apenas campos do anúncio',async
   });
   await assertSucceeds(updateDoc(doc(db,'animais','pet'),{nome:'Nome atualizado'}));
 });
+
+test('perfil em exclusao nao pode escrever no Firestore nem no Storage',async()=>{
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await updateDoc(doc(ctx.firestore(),'usuarios','dono'),{exclusaoPendente:true});
+  });
+  const dono=env.authenticatedContext('dono');
+  await assertFails(updateDoc(doc(dono.firestore(),'usuarios','dono'),{nome:'Alterado'}));
+  await assertFails(updateDoc(doc(dono.firestore(),'animais','pet'),{nome:'Alterado'}));
+  await assertFails(uploadBytes(ref(dono.storage(),'pets/dono/pet/bloqueado.jpg'),new Uint8Array([255,216,255,217]),{contentType:'image/jpeg'}));
+  await assertFails(uploadBytes(ref(dono.storage(),'usuarios/dono/bloqueado.jpg'),new Uint8Array([255,216,255,217]),{contentType:'image/jpeg'}));
+});
+test('favoritos e dados privados permanecem isolados por conta',async()=>{
+  const dono=env.authenticatedContext('dono').firestore();
+  const outro=env.authenticatedContext('outro').firestore();
+  await assertSucceeds(updateDoc(doc(dono,'usuarios','dono'),{favoritos:['pet']}));
+  await assertFails(updateDoc(doc(outro,'usuarios','dono'),{favoritos:[]}));
+  await assertFails(getDoc(doc(outro,'usuarios','dono')));
+  await assertSucceeds(updateDoc(doc(dono,'usuarios','dono'),{favoritos:[]}));
+});
