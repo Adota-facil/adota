@@ -19,14 +19,20 @@ void main() {
 
   test('recusa host externo, redirecionamento e tamanho excessivo', () async {
     final cliente = MockClient((pedido) async {
-      if (pedido.url.path.endsWith('grande.jpg')) {
-        return http.Response.bytes([1], 200, headers: {'content-length': '6000000'});
-      }
       return http.Response('', 302, headers: {'location': 'https://externo.invalid'});
     });
     addTearDown(cliente.close);
     await expectLater(ArmazenamentoFotosService.baixar('https://externo.invalid/foto.jpg', cliente: cliente), throwsStateError);
     await expectLater(ArmazenamentoFotosService.baixar(url, cliente: cliente), throwsStateError);
-    await expectLater(ArmazenamentoFotosService.baixar(url.replaceAll('foto.jpg', 'grande.jpg'), cliente: cliente), throwsStateError);
+    final oversized = MockClient.streaming((_, _) async => http.StreamedResponse(
+      Stream.value([1]),
+      200,
+      contentLength: ArmazenamentoFotosService.limiteBytes + 1,
+    ));
+    addTearDown(oversized.close);
+    await expectLater(
+      ArmazenamentoFotosService.baixar(url, cliente: oversized),
+      throwsStateError,
+    );
   });
 }
