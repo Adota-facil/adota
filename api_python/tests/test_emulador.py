@@ -108,3 +108,41 @@ def test_recuperacao_senha_auth_emulado():
                           json={"oobCode": codigo, "newPassword": antiga}).status_code == 400
     finally:
         auth.delete_user(conta.uid, app=projeto.app)
+
+
+def test_migracao_cloudinary_preserva_base64_e_registra_midia(monkeypatch):
+    import base64
+    import hashlib
+    from adota.migrar_cloudinary import copiar, plano
+    projeto = firebase()
+    assert projeto.demo
+    uid, _ = entrar({"nome": "Tutor sintético", "tipo": "anunciante"})
+    ref = projeto.db.collection("animais").document(uuid4().hex)
+    imagem = io.BytesIO()
+    Image.new("RGB", (16, 16), "blue").save(imagem, format="PNG")
+    original = imagem.getvalue()
+    b64 = base64.b64encode(original).decode()
+    ref.set({"nome": "Animal sintético", "anuncianteId": uid, "fotoBase64": b64})
+    urls = []
+
+    def upload(arquivo, **opcoes):
+        assert arquivo.read() == original
+        assert opcoes["overwrite"] is False
+        url = "https://res.cloudinary.com/demo/image/upload/" + opcoes["public_id"] + ".png"
+        urls.append(url)
+        return {"secure_url": url}
+
+    def conferir(url, bytes_originais):
+        assert url in urls and bytes_originais == original
+
+    monkeypatch.setattr("cloudinary.uploader.upload", upload)
+    monkeypatch.setattr("adota.migrar_cloudinary.conferir_url", conferir)
+    snapshot = ref.get()
+    copiar(snapshot, projeto.db, plano(snapshot.to_dict()))
+    depois = ref.get().to_dict()
+    assert depois["fotoBase64"] == b64
+    assert depois["fotoUrl"] == urls[0] and depois["fotos"] == urls
+    identificador = hashlib.sha256(f"{ref.id}:{uid}:{hashlib.sha256(original).hexdigest()}".encode()).hexdigest()[:32]
+    midia = projeto.db.collection("midiasApi").document(identificador).get().to_dict()
+    assert midia["uid"] == uid and midia["animal"] == ref.id
+    assert midia["estado"] == "pronto" and midia["sha256"] == hashlib.sha256(original).hexdigest()
