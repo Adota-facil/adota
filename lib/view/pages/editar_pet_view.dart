@@ -6,7 +6,6 @@ import 'package:adota_facil/view/constants/pet_constantes.dart';
 import 'package:adota_facil/view/widgets/dropdown_formulario.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -114,8 +113,7 @@ class _EditarPetViewState extends State<EditarPetView> {
       final urls = widget.pet.fotos.isNotEmpty ? widget.pet.fotos : [widget.pet.fotoUrl];
       final fotos = <Uint8List>[];
       for (final url in urls) {
-        final bytes = await FirebaseStorage.instance.refFromURL(url).getData(ArmazenamentoFotosService.limiteBytes);
-        if (bytes == null) throw StateError('Foto indisponível.');
+        final bytes = await ArmazenamentoFotosService.baixar(url);
         fotos.add(bytes);
       }
       if (!mounted) return;
