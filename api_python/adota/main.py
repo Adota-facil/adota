@@ -27,6 +27,19 @@ async def ciclo_de_vida(app):
     if os.environ.get("ADOTA_VERIFICAR_CLOUDINARY") == "1":
         estado = await run_in_threadpool(verificar_cloudinary)
         logging.getLogger("uvicorn.error").info("Verificacao Cloudinary: %s", estado)
+    if os.environ.get("ADOTA_DIAGNOSTICO_MIDIA") == "1" and os.environ.get("ADOTA_SOMENTE_LEITURA") == "1":
+        from .migrar_cloudinary import inventario, testar_midia_sintetica
+        log = logging.getLogger("uvicorn.error")
+        try:
+            projeto = firebase()
+            if not projeto.demo:
+                resumo = await run_in_threadpool(inventario, projeto.db)
+                log.info("Inventario de midia (somente leitura): %s", resumo)
+                if verificar_cloudinary() == "ok":
+                    resultado = await run_in_threadpool(testar_midia_sintetica)
+                    log.info("Teste sintetico Cloudinary: %s", resultado)
+        except Exception as erro:
+            log.warning("Diagnostico de midia indisponivel: %s", type(erro).__name__)
     yield
 
 
