@@ -63,13 +63,13 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
       ),
     );
 
-    if (source == null) return;
+    if (!mounted || source == null) return;
 
     final arquivo = await ImagePicker().pickImage(source: source, imageQuality: 85);
     if (arquivo == null) return;
 
     final bytesOriginais = await arquivo.readAsBytes();
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     final bytesAjustados = await Navigator.of(context).push<Uint8List>(
       MaterialPageRoute(builder: (_) => AjusteFoto(imageBytes: bytesOriginais)),
