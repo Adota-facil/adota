@@ -38,6 +38,9 @@ class FakeAuthRepository implements AuthRepository {
   }) async {}
 
   @override
+  Future<void> recuperarSenha({required String email}) async {}
+
+  @override
   Future<void> logout() async {}
 
   @override
