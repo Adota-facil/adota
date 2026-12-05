@@ -1,7 +1,7 @@
 name: Validacao Adota Facil
 on:
   push:
-    branches: ['feature/refatoracao-dashboard', 'main']
+    branches: ['feature/refatoracao-dashboard', 'feature/acabamento-homologacao', 'main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,6 +58,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Conferir identidade e recursos Android
+        run: |
+          cmp assets/image/Parceiros.png android/app/src/main/res/drawable-nodpi/adota_logo.png
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for path in Path('android/app/src/main/res').rglob('*.xml'):
+              ET.parse(path)
+          ET.parse('android/app/src/main/AndroidManifest.xml')
+          PY
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -1)
+          "$AAPT2" compile --dir android/app/src/main/res -o /tmp/adota-resources.zip
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test

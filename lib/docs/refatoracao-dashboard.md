@@ -265,3 +265,43 @@ identidade e dados de autoria contemporâneos ao cadastro. Nome, telefone,
 semelhança da foto e disponibilidade do usuário são insuficientes para
 atribuir titularidade. Registre a evidência individual e mantenha o vínculo
 original enquanto ela não for conclusiva.
+
+
+## Acabamento e desempenho
+
+A branch de acabamento acrescenta cache persistente de até 25 anúncios por
+categoria conhecida, com validade de 24 horas e escopo por URL da API.
+O cache não guarda Base64, nome de anunciante, tokens ou fotos de perfil.
+As fotos públicas de animais no Cloudinary podem usar cache em disco
+limitado a 100 objetos, com período de descarte de um dia de inatividade.
+Dados locais são provisórios: durante a atualização ou em caso de falha,
+a interface informa que a disponibilidade pode ter mudado. A consulta
+autorizada do servidor continua sendo a fonte de verdade.
+O primeiro acesso sem cache ainda depende do tempo de inicialização do
+Render gratuito. A consulta inicia junto da montagem dos providers,
+sem ping recorrente nem serviço pago. A tela inicial permite atualização
+por gesto, mostra skeleton durante a primeira leitura e mantém os cards
+durante a atualização. Não confundir isso com tarefas executadas enquanto
+o aplicativo está fechado.
+
+O Android reutiliza a logo original assets/image/Parceiros.png nos recursos
+do launcher e da tela de abertura; o nome exibido é Adota Fácil. A aparência
+deve ser conferida em Android 12+ e aparelhos anteriores. O iOS teve o nome
+ajustado, mas sua distribuição e identidade visual completa exigem homologação.
+
+Após aprovação da branch e homologação dos fluxos, a equipe pode executar
+api_python/gerar_apk_release.ps1 a partir da estação Windows com uma chave
+de produção previamente escolhida e preservada fora do repositório.
+O script verifica projeto, API, assinatura e SHA-256. Não gera nova chave,
+não armazena senhas e não publica o APK. Uma chave debug não serve para
+distribuição definitiva; registre o certificado de produção e preserve a
+chave para atualizações futuras.
+
+Antes de liberar escrita: confirme e publique regras e índices revisados
+no Firebase; confirme existência e versão de gatilhos antigos; use dados
+sintéticos para testar permissões, login Google, e-mail e push em um
+destinatário controlado. Alinhe a branch de implantação do Render à main
+e mantenha deploy automático desligado até aprovar a transição.
+A configuração ADOTA_SOMENTE_LEITURA permanece ativa e ADOTA_FCM desligado
+até essa aprovação. Nenhum serviço pago é necessário para as etapas
+de acabamento; não publicar Cloud Functions que exijam Blaze sem autorização.
