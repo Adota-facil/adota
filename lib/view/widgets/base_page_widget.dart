@@ -1,4 +1,6 @@
 import 'package:adota_facil/view/pages/cadastro_pet_view.dart';
+import 'package:adota_facil/controllers/home_controller.dart';
+import 'package:provider/provider.dart';
 import 'package:adota_facil/view/pages/config_view.dart';
 import 'package:adota_facil/view/pages/home_page_view.dart';
 import 'package:adota_facil/view/pages/perfil_usuario_view.dart';
@@ -26,7 +28,7 @@ class _BasePageViewState extends State<BasePageView> {
   double _deltaAcumulado = 0;
 
   final List<String> _titulosAppBar = [
-    "Adota Pet",
+    "Adota Fácil",
     "Pets",
     "Novo Pet:",
     "Meu Perfil",
@@ -51,6 +53,10 @@ class _BasePageViewState extends State<BasePageView> {
         _versaoPaginaAnunciarPet++;
       }
     });
+    if (index == 0) {
+      final home = context.read<HomeController>();
+      if (!home.carregando) home.carregarAnimais();
+    }
   }
 
   void _onBottomNavTap(int index) {

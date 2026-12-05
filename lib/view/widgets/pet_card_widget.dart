@@ -34,6 +34,7 @@ class PetCardWidget extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   PetImageWidget(
+                    cachePublica: true,
                     fotoBase64: pet.fotoBase64,
                     fotoUrl: pet.fotoUrl,
                     fit: BoxFit.cover,

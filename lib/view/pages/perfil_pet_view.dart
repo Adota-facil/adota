@@ -179,6 +179,7 @@ class PerfilPetView extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: PetImageWidget(
+                      cachePublica: true,
                       fotoBase64: pet.fotoBase64,
                       fotoUrl: pet.fotoUrl,
                       width: 150,
@@ -336,6 +337,7 @@ class PerfilPetView extends StatelessWidget {
               return ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: PetImageWidget(
+                  cachePublica: true,
                   fotoBase64: usaBase64 ? galeria[index] : '',
                   fotoUrl: usaBase64 ? '' : galeria[index],
                   width: 80,

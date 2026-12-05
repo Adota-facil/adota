@@ -28,8 +28,11 @@ class HomePageView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        child: Column(
+      body: RefreshIndicator(
+        onRefresh: controller.carregarAnimais,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(
@@ -193,6 +196,7 @@ class HomePageView extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -202,13 +206,10 @@ class _ListaDePets extends StatelessWidget {
   const _ListaDePets({required this.controller});
   @override
   build(BuildContext context) {
-    if (controller.carregando) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator()),
-      );
+    if (controller.carregando && controller.animais.isEmpty) {
+      return const _CatalogoSkeleton();
     }
-    if (controller.erro != null) {
+    if (controller.erro != null && controller.animais.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         child: Center(
@@ -231,9 +232,32 @@ class _ListaDePets extends StatelessWidget {
         child: Center(child: Text("Nenhum pet encontrado.")),
       );
     }
-    return SizedBox(
-      height: 260,
-      child: ListView.separated(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (controller.exibindoCache || controller.erro != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(controller.carregando
+                    ? 'Atualizando anúncios…'
+                    : 'Exibindo a última consulta. A disponibilidade pode ter mudado.')),
+                if (!controller.carregando)
+                  IconButton(
+                    tooltip: 'Atualizar catálogo',
+                    onPressed: controller.carregarAnimais,
+                    icon: const Icon(Icons.refresh),
+                  ),
+              ],
+            ),
+          ),
+        if (controller.carregando) const LinearProgressIndicator(),
+        SizedBox(
+          height: 260,
+          child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: controller.animais.length,
@@ -245,8 +269,58 @@ class _ListaDePets extends StatelessWidget {
           );
         },
       ),
+    ),
+      ],
     );
   }
+}
+
+class _CatalogoSkeleton extends StatelessWidget {
+  const _CatalogoSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Carregando animais',
+    child: Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          child: Text('Buscando animais disponíveis…'),
+        ),
+        SizedBox(
+          height: 260,
+          child: ListView.separated(
+            physics: const NeverScrollableScrollPhysics(),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: 3,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, _) => Container(
+              width: 170,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: const Color(0xFFF0F2F5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: Container(decoration: BoxDecoration(
+                    color: const Color(0xFFE0E4EA),
+                    borderRadius: BorderRadius.circular(12),
+                  ))),
+                  const SizedBox(height: 12),
+                  Container(height: 14, width: 110, color: const Color(0xFFE0E4EA)),
+                  const SizedBox(height: 8),
+                  Container(height: 12, width: 80, color: const Color(0xFFE0E4EA)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _AcaoInicial extends StatelessWidget {
