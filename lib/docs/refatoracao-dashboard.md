@@ -1,13 +1,11 @@
 # Adota Fácil — refatoração e dashboard
 
-Branch: `feature/refatoracao-dashboard`. Nenhum merge ou deploy faz parte desta etapa.
+Branch: `feature/refatoracao-dashboard`. A API Python está publicada no Render para homologação. Nenhuma publicação de regras Firebase ou merge na main faz parte desta rodada.
 
 ## Arquitetura
 
 Flutter / Dart + Provider → controllers → repositories e services → Firebase.
-O dashboard e os controles administrativos utilizam a API REST própria em
-`functions/`, com Firebase Cloud Functions (Node.js 22, JavaScript), Firebase Admin SDK,
-Firestore e Firebase Authentication. A API valida o ID token, o bloqueio do perfil e a claim `admin` para rotas administrativas. Os controllers de autenticação e catálogo recebem interfaces de repositório. Alguns controllers e serviços ainda usam os SDKs Firebase diretamente, como a leitura das avaliações no perfil do pet.
+O APK de homologação usa a API REST Python/FastAPI em `api_python/`, hospedada no Render, com Firebase Admin SDK, Firestore e Firebase Authentication. A API Node.js em `functions/` é mantida para compatibilidade e testes de regras. A API valida o ID token, o bloqueio do perfil e a claim `admin` para rotas administrativas. Os controllers de autenticação e catálogo recebem interfaces de repositório. Alguns controllers e serviços ainda usam os SDKs Firebase diretamente, como a leitura das avaliações no perfil do pet.
 O WhatsApp consulta apenas o contato do anunciante de um animal disponível.
 
 ## Execução e testes
@@ -68,13 +66,13 @@ npm --prefix functions install --ignore-scripts
 npx --prefix functions firebase-tools emulators:start --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions
 ```
 
-Baixe `adota-facil-apk-debug` na seção Artifacts da execução aprovada do GitHub Actions. Instale o APK extraído no emulador Android. O app usa o projeto fictício `demo-adota-facil` e o endereço `10.0.2.2` para acessar Auth (9099), Firestore (8080), Storage (9199) e Functions (5001) na máquina do emulador. Use contas e dados sintéticos. O APK requer o emulador Android. A entrega de push e o login com Google exigem validação em um ambiente Firebase de homologação autorizado.
+Baixe `adota-facil-apk-debug` na seção Artifacts da execução aprovada do GitHub Actions. Instale o APK extraído no emulador Android. O app de CI usa o projeto fictício `demo-adota-facil` e o endereço `10.0.2.2` para acessar Auth (9099), Firestore (8080) e a API Python (8000) na máquina do emulador; Storage e Functions são usados nos testes legados. Use contas e dados sintéticos. O APK requer o emulador Android. A entrega de push e o login com Google exigem validação em um ambiente Firebase de homologação autorizado.
 
 Em uma cópia isolada do repositório, para gerar o mesmo APK localmente:
 
 ```bash
 cp functions/test-fixtures/google-services.demo.json android/app/src/debug/google-services.json
-flutter build apk --debug --dart-define=ADOTA_EMULADORES=true
+flutter build apk --debug --dart-define=ADOTA_EMULADORES=true --dart-define=ADOTA_API_PYTHON=true
 ```
 
 Em PowerShell, substitua `cp` por `Copy-Item`. Use a configuração de demonstração apenas nessa cópia. A análise estática e os testes de widget rodam antes da compilação no CI. A integração faz chamadas HTTP à API emulada, testa a autenticação e executa uma simulação da migração com uma foto sintética.
@@ -144,3 +142,63 @@ Referências oficiais: [backups do Firestore](https://firebase.google.com/docs/f
 [exportação de usuários](https://firebase.google.com/docs/cli/auth),
 [emuladores](https://firebase.google.com/docs/emulator-suite),
 [preços](https://firebase.google.com/pricing).
+
+
+## Homologação Android e entrega
+
+O workflow `validacao-refatoracao.yml` gera dois artefatos separados. Use
+`adota-facil-apk-homologacao` para o aparelho físico; o APK de emulador
+não é conectado ao projeto real. A homologação usa
+`https://adota-facil-api-homologacao.onrender.com`. O script PowerShell
+verifica a origem HTTPS, o projeto Firebase e as rotas /health e /animais antes de compilar.
+
+A opção Esqueci minha senha usa Firebase Authentication e não exige a senha antiga.
+O resultado exibido não confirma a existência de uma conta. Confira entrega real
+do e-mail, link de redefinição, acesso com a nova senha e rejeição da senha antiga.
+Os testes usam endereços fictícios, mocks e o emulador de Auth.
+
+### Critérios antes da entrega
+
+| Cenário | Evidência necessária |
+| --- | --- |
+| Layout | Testes de largura, escala de fonte e inset Android; conferência visual em aparelho físico. |
+| Autenticação | Cadastro, login, logout, recuperação e alteração de senha; entrega real do e-mail em conta controlada. |
+| Perfil e favoritos | Edição pelo titular e rejeição de acesso de terceiros. |
+| Catálogo | Cadastro, edição, arquivamento, adoção, reabertura, pesquisa e filtros. |
+| Fotos | Upload, rejeição de dados inválidos, exclusão e isolamento; integração Cloudinary com conta de teste. |
+| Administração | Claim admin, rejeição de token ausente, usuário comum ou bloqueado, indicadores e moderação. |
+| Push | Teste com destinatário controlado; evitar envio em massa ou duplicação pelo gatilho antigo. |
+| Exclusão | Reautenticação, bloqueio durante limpeza, remoção de mídia e dados vinculados, anonimização e verificação de objetos legados. |
+| Entrega | CI aprovado no SHA entregue, APK físico validado, assinatura de produção e revisão pela equipe. |
+
+O modo ADOTA_SOMENTE_LEITURA impede mutações na API Python, mas não impede
+cadastros em Firebase Authentication nem as operações de perfil, favoritos e outras
+escritas diretas permitidas pelas regras Firestore. Não use dados de terceiros
+para testar alterações. Testes de escrita exigem um projeto de teste separado ou
+uma conta e dados sintéticos explicitamente autorizados. A publicação de regras
+e o corte dos clientes legados devem ser coordenados com a equipe.
+
+Configure CLOUDINARY_URL exclusivamente no ambiente seguro do Render.
+Não exponha chaves em arquivos versionados. Antes de liberar escrita, teste
+upload e exclusão no Cloudinary de homologação e confira o plano, a política de
+retenção e a limpeza de objetos antigos. Mantenha ADOTA_FCM=0 até validar o
+fluxo com um destinatário de teste, sem disparo para inscritos reais.
+
+### Assinatura Android
+
+A compilação debug não é uma versão de produção. A configuração Gradle usa uma
+chave de release apenas se as quatro variáveis abaixo estiverem presentes:
+
+- ADOTA_ANDROID_KEYSTORE: caminho absoluto para o arquivo de chave.
+- ADOTA_ANDROID_STORE_PASSWORD: senha do armazenamento.
+- ADOTA_ANDROID_KEY_ALIAS: alias da chave.
+- ADOTA_ANDROID_KEY_PASSWORD: senha da chave.
+
+Use a chave controlada pela equipe e mantenha cópia protegida. Sem essas
+variáveis o build release não recebe assinatura de produção. Após validar o
+ambiente, execute flutter build apk --release com ADOTA_API_PYTHON=true e a
+origem HTTPS aprovada em ADOTA_API_URL (por --dart-define). Verifique a
+assinatura com apksigner verify --verbose --print-certs e registre o SHA-256 do
+APK. Não distribua uma versão unsigned ou assinada com chave debug como final.
+Um APK de produção com certificado diferente não atualiza diretamente um
+APK debug instalado. Preserve dados locais antes de desinstalar.
