@@ -30,7 +30,7 @@ functions/node_modules/.bin/firebase emulators:exec --project demo-adota-facil -
 ```
 
 Em Windows, execute a partir da raiz com `npx --prefix functions firebase-tools emulators:exec --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions "npm --prefix functions run test:rules"`.
-O workflow `validacao-refatoracao.yml` testa apenas a branch de trabalho e não realiza deploy.
+O workflow `validacao-refatoracao.yml` valida a branch de trabalho e a main, sem deploy e sem gerar APK. Por decisão da equipe, qualquer nova compilação de APK fica para depois do merge aprovado na main.
 
 ## API e acesso administrativo
 
@@ -66,16 +66,16 @@ npm --prefix functions install --ignore-scripts
 npx --prefix functions firebase-tools emulators:start --project demo-adota-facil --config firebase.json --only auth,firestore,storage,functions
 ```
 
-Baixe `adota-facil-apk-debug` na seção Artifacts da execução aprovada do GitHub Actions. Instale o APK extraído no emulador Android. O app de CI usa o projeto fictício `demo-adota-facil` e o endereço `10.0.2.2` para acessar Auth (9099), Firestore (8080) e a API Python (8000) na máquina do emulador; Storage e Functions são usados nos testes legados. Use contas e dados sintéticos. O APK requer o emulador Android. A entrega de push e o login com Google exigem validação em um ambiente Firebase de homologação autorizado.
+Os artefatos históricos `adota-facil-apk-debug` das execuções anteriores podem ser usados enquanto estiverem disponíveis. Nenhum novo APK é produzido pelo CI durante esta revisão. Instale o APK extraído no emulador Android. O app de CI usa o projeto fictício `demo-adota-facil` e o endereço `10.0.2.2` para acessar Auth (9099), Firestore (8080) e a API Python (8000) na máquina do emulador; Storage e Functions são usados nos testes legados. Use contas e dados sintéticos. O APK requer o emulador Android. A entrega de push e o login com Google exigem validação em um ambiente Firebase de homologação autorizado.
 
-Em uma cópia isolada do repositório, para gerar o mesmo APK localmente:
+Somente após a integração aprovada na main, em uma cópia isolada do repositório, para gerar o APK de emulador localmente:
 
 ```bash
 cp functions/test-fixtures/google-services.demo.json android/app/src/debug/google-services.json
 flutter build apk --debug --dart-define=ADOTA_EMULADORES=true --dart-define=ADOTA_API_PYTHON=true
 ```
 
-Em PowerShell, substitua `cp` por `Copy-Item`. Use a configuração de demonstração apenas nessa cópia. A análise estática e os testes de widget rodam antes da compilação no CI. A integração faz chamadas HTTP à API emulada, testa a autenticação e executa uma simulação da migração com uma foto sintética.
+Em PowerShell, substitua `cp` por `Copy-Item`. Use a configuração de demonstração apenas nessa cópia. A análise estática e os testes de widget rodam no CI, sem compilação de APK. A integração faz chamadas HTTP à API emulada, testa a autenticação e executa uma simulação da migração com uma foto sintética.
 
 ## Modelo de dados e privacidade
 
@@ -146,9 +146,7 @@ Referências oficiais: [backups do Firestore](https://firebase.google.com/docs/f
 
 ## Homologação Android e entrega
 
-O workflow `validacao-refatoracao.yml` gera dois artefatos separados. Use
-`adota-facil-apk-homologacao` para o aparelho físico; o APK de emulador
-não é conectado ao projeto real. A homologação usa
+O workflow `validacao-refatoracao.yml` não gera mais artefatos APK automaticamente. Para o aparelho físico, use o último artefato histórico `adota-facil-apk-homologacao`, enquanto disponível; o APK de emulador não é conectado ao projeto real. A nova compilação, incluindo a versão assinada, deve ser solicitada somente após a aprovação e o merge na main. A homologação usa
 `https://adota-facil-api-homologacao.onrender.com`. O script PowerShell
 verifica a origem HTTPS, o projeto Firebase e as rotas /health e /animais antes de compilar.
 
@@ -202,3 +200,20 @@ assinatura com apksigner verify --verbose --print-certs e registre o SHA-256 do
 APK. Não distribua uma versão unsigned ou assinada com chave debug como final.
 Um APK de produção com certificado diferente não atualiza diretamente um
 APK debug instalado. Preserve dados locais antes de desinstalar.
+
+
+### Validação sem APK e dependências
+
+O CI mantém a análise Flutter, os testes Dart, Python, Node.js e as regras
+Firebase com dados fictícios. A auditoria npm de produção deve passar no nível
+moderado e a auditoria completa não permite achados altos ou críticos.
+A auditoria Python usa pip-audit nos requisitos de produção. Os overrides do
+Firebase CLI são limitados à árvore de desenvolvimento e devem ser validados
+com os emuladores antes da entrega; não usar npm audit fix --force sem revisar
+os efeitos de uma mudança incompatível.
+
+A API de homologação no Render continua com escrita desabilitada e FCM desligado.
+A atualização dessa API não libera as escritas diretas dos clientes Firebase
+nem autoriza alterações nas regras de produção. Antes da entrega, confirme as
+credenciais Cloudinary em ambiente de teste, a assinatura de produção e os
+fluxos de aparelho físico com uma conta de teste, incluindo o e-mail real.
