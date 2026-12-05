@@ -32,6 +32,11 @@ jobs:
         working-directory: .
       - run: python -m pytest -q
         working-directory: api_python
+      - name: Auditar dependencias Python de producao
+        run: |
+          python -m pip install 'pip-audit>=2.9,<3'
+          python -m pip_audit -r api_python/requirements.txt
+        working-directory: .
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
