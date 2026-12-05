@@ -4,3 +4,6 @@
 .pytest_cache/
 media-demo/
 *service-account*.json
+
+backup-fotos-*.jsonl
+backups/
