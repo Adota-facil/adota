@@ -1,4 +1,5 @@
 import 'package:adota_facil/controllers/auth_controller.dart';
+import 'package:adota_facil/services/cache_catalogo.dart';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +52,7 @@ class MeusAnunciosController extends ChangeNotifier {
     try {
       final novoValor = !pet.adotado;
       await _animalRepository.marcarComoAdotado(pet.id, novoValor);
+      await CacheCatalogo.padrao()?.limpar();
       final indice = _pets.indexWhere((p) => p.id == pet.id);
       if (indice != -1) _pets[indice] = pet.copyWith(adotado: novoValor);
       notifyListeners();
@@ -63,6 +65,7 @@ class MeusAnunciosController extends ChangeNotifier {
   Future<bool> remover(String petId) async {
     try {
       await _animalRepository.excluirAnimal(petId);
+      await CacheCatalogo.padrao()?.limpar();
       _pets.removeWhere((p) => p.id == petId);
       notifyListeners();
       return true;
@@ -74,6 +77,7 @@ class MeusAnunciosController extends ChangeNotifier {
   Future<bool> editar(PetModel pet) async {
     try {
       await _animalRepository.atualizarAnimal(pet);
+      await CacheCatalogo.padrao()?.limpar();
       final indice = _pets.indexWhere((item) => item.id == pet.id);
       if (indice != -1) _pets[indice] = pet;
       notifyListeners();

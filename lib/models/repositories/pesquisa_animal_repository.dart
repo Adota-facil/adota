@@ -1,4 +1,5 @@
 import 'package:adota_facil/models/pet_model.dart';
+import 'package:adota_facil/services/cache_catalogo.dart';
 import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
 
@@ -28,7 +29,10 @@ class FiltroPesquisaAnimal {
 
 class PesquisaAnimalRepository {
   final AnimalPaginadoRepository _repository;
-  PesquisaAnimalRepository({AnimalPaginadoRepository? repository}) : _repository = repository ?? repositorioPaginadoDeAnimais();
+  final CacheCatalogo? cache;
+  PesquisaAnimalRepository({AnimalPaginadoRepository? repository, CacheCatalogo? cache})
+      : _repository = repository ?? repositorioPaginadoDeAnimais(),
+        cache = cache ?? (repository == null ? CacheCatalogo.padrao() : null);
 
   Future<PaginaAnimais> pesquisar(FiltroPesquisaAnimal filtro, {Object? cursor}) async {
     final resultados = <PetModel>[];
@@ -40,6 +44,9 @@ class PesquisaAnimalRepository {
         categoria: filtro.categoria.isEmpty ? null : filtro.categoria,
         cursor: proximo,
       );
+      if (lote == 0 && cursor == null) {
+        await cache?.salvar(filtro.categoria.isEmpty ? 'Todos' : filtro.categoria, pagina.animais);
+      }
       resultados.addAll(pagina.animais.where(filtro.corresponde));
       proximo = pagina.cursor;
       temMais = pagina.temMais;

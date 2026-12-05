@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/cache_catalogo.dart';
 import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/controllers/home_controller_interfaces.dart';
 import 'package:adota_facil/models/pet_model.dart';
@@ -24,6 +25,7 @@ class HomeController extends ChangeNotifier
   final AnimalRepository _repository;
   final EstrategiaArmazenamentoFoto _estrategiaFoto;
   final AnalyticsService _analytics;
+  final CacheCatalogo? cache;
 
   final void Function(List<PetModel>)? _aoAtualizarAnimais;
 
@@ -32,6 +34,7 @@ class HomeController extends ChangeNotifier
     this._estrategiaFoto,
     this._analytics, {
     this._aoAtualizarAnimais,
+    this.cache,
   });
 
   List<PetModel> _animais = [];
@@ -39,6 +42,9 @@ class HomeController extends ChangeNotifier
   bool _temMais = false;
   bool _carregandoMais = false;
   int _geracao = 0;
+  bool _encerrado = false;
+  bool _exibindoCache = false;
+  bool get exibindoCache => _exibindoCache;
   bool get temMais => _temMais;
   bool get carregandoMais => _carregandoMais;
 
@@ -62,58 +68,94 @@ class HomeController extends ChangeNotifier
   bool get salvando => _salvando;
 
   @override
-  Future<void> carregarAnimais() => _executarComCarregando(() async {
-    await _buscarPrimeiraPagina(_categoriaSelecionada);
-    _aoAtualizarAnimais?.call(_animais);
-  }, _erroCarregarAnimais);
+  Future<void> carregarAnimais() =>
+      _buscarPrimeiraPagina(_categoriaSelecionada, _erroCarregarAnimais);
 
   @override
   Future<void> filtrarPorCategoria(String categoria) {
-    _categoriaSelecionada = categoria;
+    if (_categoriaSelecionada != categoria) {
+      _animais = [];
+      _exibindoCache = false;
+      _categoriaSelecionada = categoria;
+    }
     _analytics.logFiltroCategoriaUsado(categoria: categoria);
-    return _executarComCarregando(
-      () => _buscarPrimeiraPagina(categoria),
-      _erroFiltrarCategoria,
-    );
+    return _buscarPrimeiraPagina(categoria, _erroFiltrarCategoria);
   }
 
-  Future<void> _buscarPrimeiraPagina(String categoria) async {
+  Future<void> _buscarPrimeiraPagina(String categoria, String mensagemErro) async {
+    if (_encerrado) return;
     final geracao = ++_geracao;
-    final repo = _repository;
-    if (repo is AnimalPaginadoRepository) {
-      final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: categoria == categoriaTodos ? null : categoria);
-      if (geracao != _geracao) return;
+    _carregando = true;
+    _carregandoMais = false;
+    _temMais = false;
+    _cursor = null;
+    _erro = null;
+    if (_animais.isNotEmpty) _exibindoCache = true;
+    notifyListeners();
+    try {
+      if (_animais.isEmpty && cache != null) {
+        final salvos = await cache!.ler(categoria);
+        if (_encerrado || geracao != _geracao) return;
+        if (salvos != null && salvos.isNotEmpty) {
+          _animais = salvos;
+          _exibindoCache = true;
+          notifyListeners();
+        }
+      }
+      final repo = _repository;
+      final PaginaAnimais pagina;
+      if (repo is AnimalPaginadoRepository) {
+        pagina = await (repo as AnimalPaginadoRepository).buscarPagina(
+          categoria: categoria == categoriaTodos ? null : categoria,
+        );
+      } else {
+        final animais = categoria == categoriaTodos
+            ? await repo.buscarAnimais()
+            : await repo.buscarPorCategoria(categoria);
+        pagina = PaginaAnimais(animais, null, false);
+      }
+      if (_encerrado || geracao != _geracao) return;
       _animais = pagina.animais;
       _cursor = pagina.cursor;
       _temMais = pagina.temMais;
-    } else {
-      final animais = categoria == categoriaTodos ? await repo.buscarAnimais() : await repo.buscarPorCategoria(categoria);
-      if (geracao != _geracao) return;
-      _animais = animais;
-      _cursor = null;
-      _temMais = false;
+      _exibindoCache = false;
+      _carregando = false;
+      if (categoria == categoriaTodos) _aoAtualizarAnimais?.call(_animais);
+      notifyListeners();
+      await cache?.salvar(categoria, pagina.animais);
+    } catch (_) {
+      if (_encerrado || geracao != _geracao) return;
+      _erro = mensagemErro;
+      _exibindoCache = _animais.isNotEmpty;
+    } finally {
+      if (!_encerrado && geracao == _geracao) {
+        _carregando = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> carregarMais() async {
     final repo = _repository;
-    if (repo is! AnimalPaginadoRepository || _carregando || _carregandoMais || !_temMais) return;
+    if (_encerrado || repo is! AnimalPaginadoRepository || _carregando || _carregandoMais || !_temMais || _exibindoCache) return;
     final geracao = _geracao;
     _carregandoMais = true;
     notifyListeners();
     try {
       final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: _categoriaSelecionada == categoriaTodos ? null : _categoriaSelecionada, cursor: _cursor);
-      if (geracao != _geracao) return;
+      if (_encerrado || geracao != _geracao) return;
       final ids = _animais.map((a) => a.id).toSet();
       _animais = [..._animais, ...pagina.animais.where((a) => !ids.contains(a.id))];
       _cursor = pagina.cursor;
       _temMais = pagina.temMais;
       _erro = null;
     } catch (_) {
-      _erro = _erroCarregarAnimais;
+      if (!_encerrado && geracao == _geracao) _erro = _erroCarregarAnimais;
     } finally {
-      _carregandoMais = false;
-      notifyListeners();
+      if (!_encerrado && geracao == _geracao) {
+        _carregandoMais = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -139,6 +181,7 @@ class HomeController extends ChangeNotifier
           : animal;
 
       await _repository.cadastrarAnimal(animalParaSalvar);
+      await cache?.limpar();
       await carregarAnimais();
       await _analytics.logPetCadastrado(especie: animalParaSalvar.especie);
       _erro = null;
@@ -174,6 +217,7 @@ class HomeController extends ChangeNotifier
         await _repository.cadastrarAnimal(pet);
       }
       persistido = true;
+      await cache?.limpar();
       await carregarAnimais();
       if (!atualizar) {
         try { await _analytics.logPetCadastrado(especie: pet.especie); } catch (_) {}
@@ -206,23 +250,10 @@ class HomeController extends ChangeNotifier
     );
   }
 
-  Future<void> _executarComCarregando(
-    Future<void> Function() acao,
-    String mensagemErro,
-  ) async {
-    _setCarregando(true);
-    try {
-      await acao();
-      _erro = null;
-    } catch (e) {
-      _erro = mensagemErro;
-    } finally {
-      _setCarregando(false);
-    }
-  }
-
-  void _setCarregando(bool valor) {
-    _carregando = valor;
-    notifyListeners();
+  @override
+  void dispose() {
+    _encerrado = true;
+    _geracao++;
+    super.dispose();
   }
 }

@@ -7,9 +7,10 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <application
-        android:label="adota_facil"
+        android:label="Adota Fácil"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@drawable/adota_launcher"
+        android:roundIcon="@drawable/adota_launcher">
         
         <activity
             android:name=".MainActivity"

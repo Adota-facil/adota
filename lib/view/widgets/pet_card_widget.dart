@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 
 class PetCardWidget extends StatelessWidget {
   final PetModel pet;
+  final bool permitirDetalhes;
 
-  const PetCardWidget({super.key, required this.pet});
+  const PetCardWidget({super.key, required this.pet, this.permitirDetalhes = true});
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +35,7 @@ class PetCardWidget extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   PetImageWidget(
+                    cachePublica: true,
                     fotoBase64: pet.fotoBase64,
                     fotoUrl: pet.fotoUrl,
                     fit: BoxFit.cover,
@@ -101,7 +103,7 @@ class PetCardWidget extends StatelessWidget {
                   width: double.infinity,
                   height: 28,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: !permitirDetalhes ? null : () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -117,13 +119,15 @@ class PetCardWidget extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       elevation: 0,
                     ),
-                    child: const Text(
-                      'Ver detalhes',
-                      style: TextStyle(
+                    child: Text(
+                      permitirDetalhes ? 'Ver detalhes' : 'Aguardando atualização',
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),

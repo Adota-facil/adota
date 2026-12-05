@@ -1,7 +1,14 @@
 import 'dart:convert';
+import 'package:adota_facil/services/cache_catalogo.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter/material.dart';
 
 class PetImageWidget extends StatelessWidget {
+  static final _cacheFotos = CacheManager(Config('adota_fotos_publicas_v1',
+      stalePeriod: const Duration(days: 1), maxNrOfCacheObjects: 100));
+
+  final bool cachePublica;
   final String fotoBase64;
   final String fotoUrl;
   final double? width;
@@ -10,6 +17,7 @@ class PetImageWidget extends StatelessWidget {
 
   const PetImageWidget({
     super.key,
+    this.cachePublica = false,
     this.fotoBase64 = '',
     this.fotoUrl = '',
     this.width,
@@ -35,6 +43,20 @@ class PetImageWidget extends StatelessWidget {
     final cacheWidth = largura != null && largura > 0
         ? (largura * pixelRatio).ceil().clamp(1, 2048).toInt()
         : null;
+    if (fotoBase64.isEmpty && cachePublica && CacheCatalogo.urlPublicaCloudinary(fotoUrl)) {
+      return CachedNetworkImage(
+        imageUrl: fotoUrl,
+        cacheManager: _cacheFotos,
+        width: width,
+        height: height,
+        fit: fit,
+        memCacheWidth: cacheWidth,
+        maxWidthDiskCache: 1024,
+        placeholder: (_, _) => _placeholder(),
+        errorWidget: (_, _, _) => _placeholder(),
+        fadeInDuration: const Duration(milliseconds: 150),
+      );
+    }
     if (fotoBase64.isNotEmpty) {
       try {
         return Image.memory(

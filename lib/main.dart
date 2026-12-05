@@ -7,6 +7,7 @@ import 'package:adota_facil/models/repositories/animal_repository.dart';
 import 'package:adota_facil/models/repositories/auth_repository.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/cache_catalogo.dart';
 import 'package:adota_facil/services/armazenamento_firebase_storage.dart';
 import 'package:adota_facil/services/firebase_analytics_service.dart';
 import 'package:adota_facil/services/analytics_service.dart';
@@ -56,10 +57,12 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => NotificacaoController()),
         ChangeNotifierProvider(
+          lazy: false,
           create: (context) => HomeController(
             animais ?? repositorioDeAnimais(),
             armazenamento ?? ArmazenamentoFirebaseStorage(),
             analytics ?? FirebaseAnalyticsService(),
+            cache: animais == null ? CacheCatalogo.padrao() : null,
             aoAtualizarAnimais:
                 context.read<NotificacaoController>().atualizarPets,
           )..carregarAnimais(),
@@ -72,6 +75,7 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: const MaterialApp(
+        title: 'Adota Fácil',
         debugShowCheckedModeBanner: false,
         home: BasePageView(),
       ),

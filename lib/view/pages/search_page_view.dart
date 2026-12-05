@@ -88,13 +88,15 @@ class _SearchPageViewState extends State<SearchPageView> {
       ]),
       if (_categoria.isNotEmpty) Text('Espécie: $_categoria'),
       if (_controller.erro != null) Text(_controller.erro!,style:const TextStyle(color:Colors.red)),
+      if (_controller.exibindoCache)
+        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Resultados provisórios da última consulta. Aguarde a confirmação da disponibilidade.')),
       if (_controller.carregando) const LinearProgressIndicator(),
       Expanded(child: _controller.animais.isEmpty ? Center(child:Text(
         _controller.carregando ? 'Pesquisando...' : _controller.temMais ? 'Nenhum resultado neste lote. Continue a pesquisa.' : 'Nenhum animal disponível encontrado.',
       )) : GridView.builder(
         padding:const EdgeInsets.only(bottom:16),
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:0.68),
-        itemCount:_controller.animais.length,itemBuilder:(context,i)=>PetCardWidget(pet:_controller.animais[i]),
+        itemCount:_controller.animais.length,itemBuilder:(context,i)=>PetCardWidget(pet:_controller.animais[i], permitirDetalhes: !_controller.exibindoCache),
       )),
       if (_controller.temMais && !_controller.carregando)
         OutlinedButton(onPressed:_controller.carregarMais,child:Text(_controller.erro != null ? 'Tentar novamente' : 'Pesquisar mais anúncios')),
