@@ -149,7 +149,13 @@ def test_migracao_cloudinary_preserva_base64_e_registra_midia(monkeypatch):
     depois = ref.get().to_dict()
     assert depois["fotoBase64"] == b64
     assert depois["fotoUrl"] == urls[0] and depois["fotos"] == urls
+    resposta = TestClient(app).get(f"/animais/{ref.id}")
+    assert resposta.status_code == 200
+    assert resposta.json()["fotoUrl"] == urls[0] and "fotoBase64" not in resposta.json()
     identificador = hashlib.sha256(f"{ref.id}:{uid}:{hashlib.sha256(original).hexdigest()}".encode()).hexdigest()[:32]
     midia = projeto.db.collection("midiasApi").document(identificador).get().to_dict()
     assert midia["uid"] == uid and midia["animal"] == ref.id
     assert midia["estado"] == "pronto" and midia["sha256"] == hashlib.sha256(original).hexdigest()
+    with pytest.raises(ValueError, match="Documento alterado"):
+        copiar(snapshot, projeto.db, [original])
+    assert ref.get().to_dict() == depois

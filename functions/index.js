@@ -13,15 +13,11 @@ exports.api = onRequest({ region: 'southamerica-east1', cors: true, maxInstances
 
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
+const { mensagemLegada } = require('./notificacoes');
 exports.notificarNovoAnimal = onDocumentCreated({document:'animais/{animalId}',region:'southamerica-east1'}, async event => {
-  const animal = event.data?.data();
-  if (!animal || animal.adotado === true || animal.notificacaoViaApi === true ||
-      process.env.FUNCTIONS_EMULATOR === 'true') return;
-  await getMessaging().send({
-    topic:'novos_animais',
-    notification:{title:'Novo animal para adoção',body:'Confira os novos anúncios no Adota Fácil.'},
-    data:{animalId:event.params.animalId},
-  });
+  if (process.env.FUNCTIONS_EMULATOR === 'true') return;
+  const mensagem = mensagemLegada(event.data?.data(), event.params.animalId);
+  if (mensagem) await getMessaging().send(mensagem);
 });
 
 const functionsV1 = require('firebase-functions/v1');

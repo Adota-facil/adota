@@ -36,9 +36,9 @@ Para uma compilação Flutter conectada à API externa, use `--dart-define=ADOTA
 
 Somente após o merge aprovado na main, no Windows, execute `./api_python/gerar_apk_homologacao.ps1 -ApiUrl https://ENDERECO-DA-API` a partir da raiz para gerar o APK de teste em aparelho físico. O script confere a configuração Android do Firebase e usa a origem HTTPS informada.
 
-Para validar as notificações, mantenha `ADOTA_FCM=0` durante a homologação pública inicial. Após aprovar a mudança, use `ADOTA_FCM=1` para notificar os inscritos em `novos_animais` depois de cadastrar um anúncio pela API Python. Coordene a troca com o gatilho antigo `notificarNovoAnimal`, caso ele esteja implantado, para evitar notificações duplicadas. Falhas no FCM são registradas e o anúncio permanece salvo.
+Para validar as notificações, mantenha `ADOTA_FCM=0` durante a homologação pública inicial. Após aprovar a mudança, use `ADOTA_FCM=1` para notificar os inscritos em `novos_animais` depois de cadastrar um anúncio pela API Python. Se o gatilho antigo `notificarNovoAnimal` estiver implantado, publique primeiro a versão que ignora anúncios marcados pela API e confirme a transição em um projeto de teste. Falhas no FCM são registradas e o anúncio permanece salvo.
 
-O Cloudinary recebe apenas novos uploads pela API. As fotos legadas continuam referenciadas no Firestore. A exclusão pela API limpa a mídia registrada no Cloudinary e anonimiza os dados vinculados. Objetos antigos do Firebase Storage dependem de inventário e procedimento de limpeza próprio. As regras do Firestore devem ser homologadas e publicadas junto à versão aprovada para bloquear escritas de clientes antigos durante a exclusão de conta. Nunca exponha chaves administrativas no app.
+O endpoint público de mídia exige o identificador do anúncio. Fotos novas de perfil usam o documento privado do titular no Firestore. Coordene a atualização de clientes antigos que enviavam fotos de perfil pelo endpoint anterior. As fotos legadas continuam referenciadas no Firestore. A exclusão pela API limpa a mídia registrada no Cloudinary e anonimiza os dados vinculados. Objetos antigos do Firebase Storage dependem de inventário e procedimento de limpeza próprio. As regras do Firestore devem ser homologadas e publicadas junto à versão aprovada para bloquear escritas de clientes antigos durante a exclusão de conta. Nunca exponha chaves administrativas no app.
 
 ## Política de compilação durante a revisão
 
@@ -47,32 +47,59 @@ O GitHub Actions executa os testes e auditorias sem gerar APK. A produção de u
 
 ## Migração Cloudinary de fotografias existentes
 
-O comando abaixo usa as credenciais Firebase do projeto autorizado e a
-variável CLOUDINARY_URL no ambiente seguro. Execute a partir de api_python.
+Execute o procedimento em estação administrativa autorizada, com ADC para
+o projeto e credencial Cloudinary dedicadas. O serviço público somente leitura
+continua separado. A simulação consulta as contas do Authentication e os perfis
+para confirmar o vínculo do UID e relata os motivos de revisão sem exibir
+fotos nem informações pessoais. Use o projeto explícito no ambiente.
 
-    python -m adota.migrar_cloudinary
+    python -m adota.migrar_cloudinary --limit 100
 
-A simulação apenas inventaria até 100 documentos por coleção, sem gravar
-no Firebase ou no Cloudinary. O resultado sinaliza se a amostra foi limitada.
+Para preparar o backup, configure a chave Fernet ADOTA_BACKUP_KEY por
+um gerenciador de segredos. Mantenha a chave em local separado do arquivo.
+Escolha uma pasta privada fora do Git, com acesso restrito à equipe e uma
+cópia independente em armazenamento durável sob controle da equipe.
 
-Para copiar fotos públicas do catálogo, após revisar a simulação e os testes,
-execute em uma estação administrativa autorizada (não em endpoint público):
+    python -m adota.migrar_cloudinary --prepare-backup --confirm adota-facil-8c2b9 --backup lote-001.enc --limit 100
+    python -m adota.migrar_cloudinary --verify-backup --confirm adota-facil-8c2b9 --backup lote-001.enc
 
-    python -m adota.migrar_cloudinary --apply --confirm adota-facil-8c2b9 --backup backup-fotos-001.jsonl --limit 100
+Confira os totais com a simulação, valide os hashes da segunda cópia e teste
+a restauração dos campos com um lote sintético em Firestore emulado. Registre
+quem verificou a cópia e onde está a chave de recuperação antes de aplicar.
+O arquivo guarda a existência de cada campo original, o UID, a revisão
+do documento e os hashes de todas as fotos elegíveis.
 
-O arquivo de backup deve ser novo e mantido fora do Git em armazenamento
-protegido. A rotina valida formato, guarda os campos originais antes do upload,
-confere os bytes baixados da URL do Cloudinary e só então registra as novas
-URLs e metadados de mídia em transação, exigindo que o documento permaneça
-inalterado. Não apaga Base64. Em falhas ambíguas, mantém as cópias para revisão.
-Use --after com o cursor continuar_apos para avançar para o próximo lote e
-um nome de backup exclusivo. Revise registros mistos, perfis e animais
-arquivados separadamente; não publique imagens privadas por padrão.
+    python -m adota.migrar_cloudinary --apply --confirm adota-facil-8c2b9 --backup lote-001.enc --limit 100
 
-Após o merge e homologação do app, planeje uma etapa separada de remoção do
-Base64 somente com backup restaurável e comparação das URLs/bytes. Não use
-o script antigo de migração para Firebase Storage enquanto o bucket estiver
-indisponível. A migração não é executada automaticamente na inicialização.
+Use os mesmos limites e cursor da preparação. A aplicação aborta antes do
+primeiro upload se o lote não coincidir com o backup autenticado. Cada foto
+usa identificador determinístico e upload sem sobrescrita. O programa compara
+os bytes baixados com o original antes de confirmar URLs e mídia na mesma
+transação do Firestore, com checagem da revisão do anúncio e do perfil.
+Os campos Base64 permanecem no Firestore. O catálogo da API entrega as URLs
+para cópias confirmadas, reduzindo o tamanho das respostas.
+
+Se houver falha após o upload, preserve o objeto e o backup. Reinventarie
+antes de retomar, confira o objeto de chave determinística e prepare outro
+arquivo protegido para os registros ainda elegíveis. Use `--after` com o cursor
+do lote quando a coleção exigir paginação. Perfis, arquivados e registros
+mistos requerem revisão individual. O script antigo de Firebase Storage
+permanece apenas para referência histórica.
+
+### Reversão da migração
+
+1. Suspenda o próximo lote e confirme a integridade de ambas as cópias do
+   backup com a chave de recuperação.
+2. Para cada anúncio afetado, compare o titular, as URLs atuais, o marcador
+   de migração, os hashes originais e a mídia registrada. Separe divergências
+   para revisão humana antes de qualquer gravação.
+3. Com uma transação que releia o anúncio e as mídias, restaure somente os
+   campos de foto do backup. Remova os campos de URL que não existiam no
+   original e o marcador `fotosMigradasCloudinary`. Mantenha as demais edições.
+   Preserve o objeto e os registros de mídia para auditoria e reconciliação.
+4. Valide a leitura legada, a ausência de mudanças nos demais campos e a
+   preservação dos objetos. Registre anúncio, revisão e operador no controle
+   interno, sem publicar dados pessoais ou o conteúdo das imagens.
 
 Diagnóstico temporário: ADOTA_DIAGNOSTICO_MIDIA=1, juntamente com
 ADOTA_SOMENTE_LEITURA=1, registra contagens agregadas e testa upload,

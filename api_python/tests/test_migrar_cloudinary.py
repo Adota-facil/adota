@@ -82,3 +82,25 @@ def test_diagnostico_sintetico_sempre_limpa_a_imagem(monkeypatch):
     assert testar_midia_sintetica() == {"upload": True, "integridade": False, "limpeza": True}
     assert upload.call_args.kwargs["public_id"] == remover.call_args.args[0]
     assert remover.call_args.args[0].startswith("adota-diagnostico/")
+
+def test_backup_encriptado_preserva_campos_e_rejeita_alteracoes(tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+    from adota.migrar_cloudinary import gravar_backup, ler_backup, linha_backup
+
+    monkeypatch.setenv("ADOTA_BACKUP_KEY", Fernet.generate_key().decode())
+    original = foto()
+    doc = Mock(id="animal-sintetico", update_time="versao-1")
+    doc.to_dict.return_value = {"anuncianteId": "dono", "fotoBase64": b64(original), "fotos": []}
+    linhas = [linha_backup(doc, [original])]
+    arquivo = tmp_path / "fotos.enc"
+    gravar_backup(arquivo, "demo-adota-facil", linhas)
+
+    assert b64(original).encode() not in arquivo.read_bytes()
+    assert ler_backup(arquivo, "demo-adota-facil") == linhas
+    with pytest.raises(FileExistsError):
+        gravar_backup(arquivo, "demo-adota-facil", linhas)
+    with pytest.raises(ValueError, match="outro projeto"):
+        ler_backup(arquivo, "projeto-incorreto")
+    arquivo.write_bytes(arquivo.read_bytes()[:-10])
+    with pytest.raises(ValueError, match="ilegível"):
+        ler_backup(arquivo, "demo-adota-facil")

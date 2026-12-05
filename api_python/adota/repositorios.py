@@ -25,7 +25,11 @@ def validar_id(valor):
 
 def dados_publicos(doc):
     dados = doc.to_dict() or {}
-    return {**{k: dados[k] for k in CAMPOS_PUBLICOS if k in dados}, "id": doc.id}
+    resposta = {k: dados[k] for k in CAMPOS_PUBLICOS if k in dados}
+    if dados.get("fotosMigradasCloudinary") is True and dados.get("fotoUrl") and dados.get("fotos"):
+        resposta.pop("fotoBase64", None)
+        resposta.pop("fotosBase64", None)
+    return {**resposta, "id": doc.id}
 
 
 class Repositorio:

@@ -103,9 +103,8 @@ para calcular históricos; agregações materializadas serão úteis quando a ba
 
 ## Imagens, notificações e exclusão
 
-Com ADOTA_API_PYTHON=true, novos anúncios e alterações de fotos usam a API Python e Cloudinary com identificadores de mídia por proprietário. O caminho legado usa Firebase Storage, indisponível no plano atual. Fotos legadas em Base64 permanecem legíveis. A migração Cloudinary é documentada em api_python/README.md, exige backup protegido e conferência de cada foto; registros mistos, arquivados e perfis exigem revisão. URLs de mídia públicas do Cloudinary não são uma barreira de acesso: antes de migrar perfis privados, definir acesso autenticado e retenção. Não executar a migração durante a homologação somente leitura.
-Notificações de novos anúncios usam FCM com adesão opcional no Android/iOS. É necessário validar
-permissões e configuração APNs no iOS, e permissão de notificações no Android. Não há suporte push web nesta etapa.
+Com ADOTA_API_PYTHON=true, novos anúncios e alterações de fotos usam a API Python e Cloudinary com identificadores de mídia por proprietário. O caminho legado usa Firebase Storage, indisponível no plano atual. Fotos legadas em Base64 permanecem legíveis. A migração Cloudinary é documentada em api_python/README.md, exige backup protegido e conferência de cada foto; registros mistos, arquivados e perfis exigem revisão. As fotos novas de perfil usam o campo privado do documento do titular no Firestore, com limite de 600 KiB antes de codificar em Base64. A substituição atualiza os campos de foto em uma única operação. As fotos legadas em Base64 permanecem onde estão. A estação administrativa de migração opera separadamente da API em modo somente leitura.
+Notificações de novos anúncios usam FCM com adesão opcional. O Android declara POST_NOTIFICATIONS e o iOS declara os recursos Push e Background Modes. O provisionamento Apple, a credencial APNs no Firebase e o recebimento em aparelhos exigem homologação. O gatilho legado atualizado ignora anúncios encaminhados pela API Python.
 A exclusão autentica novamente o usuário antes de remover a conta. A Cloud Function remove os dados vinculados, preserva estatísticas sem o dono original e diferencia caminhos atuais e legados das imagens. Valide o gatilho na homologação e monitore falhas de limpeza.
 As regras novas e os gatilhos não devem ser publicados antes de validar a versão atualizada do app.
 O Storage usa consultas de autorização ao Firestore; confira o IAM exigido na implantação.
@@ -237,3 +236,32 @@ Critérios externos ainda necessários: backup permanente e execução
 administrativa da migração; validação dos casos não elegíveis; teste de
 e-mail real e push somente em conta/dispositivo de teste; homologação
 visual no aparelho; aprovação da equipe. Não gerar APK antes do merge.
+
+## Sequência de implantação e reversão
+
+1. Fixe o SHA aprovado e registre os SHAs do código, do deploy Render e das
+   regras em execução. Teste a restauração do backup de fotos em um ambiente
+   descartável e guarde a segunda cópia cifrada.
+2. Pela revisão da equipe, confirme se o gatilho legado existe. Se existir,
+   atualize o gatilho para que anúncios da API gerem uma única notificação
+   antes de habilitar o FCM da API. Valide com um destinatário sintético.
+3. Coordene a aplicação das regras com o cliente atualizado e o endpoint de
+   fotos que exige anúncio. Confira permissões, edições e exclusão de conta
+   com dados sintéticos. Mantenha a API pública somente leitura até a aprovação.
+4. Após o merge autorizado, valide Android e iOS com conta controlada.
+   Confira assinatura, Google, e-mails reais de recuperação e de mudança de
+   endereço, opt-in de push, primeiro e segundo plano e diferentes tamanhos de tela.
+5. Para reverter código, retorne ao deploy Render e às regras versionadas
+   anteriores e desative o FCM da API durante a transição. Verifique os clientes
+   ativos antes de reabrir escritas. Para reverter fotos, use o procedimento
+   transacional do [runbook da API](../../api_python/README.md#reversão-da-migração).
+
+### Diagnóstico de propriedade
+
+A elegibilidade exige UID válido, perfil disponível e conta correspondente
+no Firebase Authentication. Para cada caso inválido, compare a referência
+do anúncio com registros originais autorizados, históricos de mudança de
+identidade e dados de autoria contemporâneos ao cadastro. Nome, telefone,
+semelhança da foto e disponibilidade do usuário são insuficientes para
+atribuir titularidade. Registre a evidência individual e mantenha o vínculo
+original enquanto ela não for conclusiva.
