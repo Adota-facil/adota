@@ -37,22 +37,29 @@ def decodificar(valor):
     return dados
 
 
+class RevisaoFoto(ValueError):
+    pass
+
+
 def plano(dados):
     lista = dados.get("fotosBase64") or []
     if not isinstance(lista, list):
-        raise ValueError("Lista inválida")
+        raise RevisaoFoto("lista_invalida")
     valores = [dados["fotoBase64"]] if dados.get("fotoBase64") else []
     valores.extend(lista)
     if not valores:
         return []
     if dados.get("fotoUrl") or dados.get("fotos"):
-        raise ValueError("Registro misto ou já copiado")
+        raise RevisaoFoto("url_e_base64")
     uid = dados.get("anuncianteId")
     if not isinstance(uid, str) or not uid or "/" in uid:
-        raise ValueError("Proprietário inválido")
-    imagens = list(dict.fromkeys(decodificar(v) for v in valores))
+        raise RevisaoFoto("proprietario_invalido")
+    try:
+        imagens = list(dict.fromkeys(decodificar(v) for v in valores))
+    except (ValueError, OSError, Image.DecompressionBombError):
+        raise RevisaoFoto("imagem_invalida") from None
     if len(imagens) > 5:
-        raise ValueError("Mais de cinco fotos")
+        raise RevisaoFoto("quantidade_excedida")
     return imagens
 
 
@@ -79,8 +86,9 @@ def inventario(db, limite=100):
                     totais["elegiveis"] += 1
                     totais["fotos"] += len(imagens)
                     totais["bytes"] += sum(map(len, imagens))
-                except (ValueError, OSError):
+                except RevisaoFoto as erro:
                     totais["revisao"] += 1
+                    totais[f"revisao_{erro}"] += 1
         resultado[colecao] = dict(totais)
     return resultado
 
@@ -171,6 +179,8 @@ def executar():
     if not args.apply:
         print(json.dumps(inventario(projeto.db, args.limit), ensure_ascii=False))
         return
+    if os.environ.get("ADOTA_SOMENTE_LEITURA") == "1":
+        parser.error("Ambiente somente leitura: aplicação bloqueada")
     if args.confirm != projeto.projeto or not args.backup:
         parser.error("Aplicação exige confirmação do projeto e arquivo de backup exclusivo")
     if not os.environ.get("CLOUDINARY_URL"):
