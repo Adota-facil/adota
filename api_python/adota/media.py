@@ -45,6 +45,8 @@ class Fotos:
             if existente.exists and existente.to_dict().get("anuncianteId") != uid:
                 raise ErroAdota(403, "Ação restrita ao anunciante.")
         imagem = normalizar_foto(dados)
+        if not self.demo and not os.environ.get("CLOUDINARY_URL"):
+            raise ErroAdota(503, "Armazenamento de fotos não configurado.")
         id_foto = uuid4().hex
         chave = f"adota/{hashlib.sha256(uid.encode()).hexdigest()}/{id_foto}"
         ref = self.repo.db.collection("midiasApi").document(id_foto)
@@ -66,8 +68,6 @@ class Fotos:
                 url = f"{origem}/midias/{id_foto}"
             else:
                 from cloudinary import uploader
-                if not os.environ.get("CLOUDINARY_URL"):
-                    raise ErroAdota(503, "Armazenamento de fotos não configurado.")
                 url = uploader.upload(io.BytesIO(imagem), public_id=chave, overwrite=False,
                                       resource_type="image", timeout=15)["secure_url"]
             ref.update({"url": url, "estado": "pronto"})
