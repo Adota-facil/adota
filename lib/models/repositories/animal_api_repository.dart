@@ -11,22 +11,21 @@ AnimalPaginadoRepository repositorioPaginadoDeAnimais() =>
     adotaApiPython ? AnimalApiRepository() : AnimalRepositoryImpl();
 
 class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository {
-  final AdotaApiService _api;
+  final AdotaApiService api;
 
-  const AnimalApiRepository({AdotaApiService api = const AdotaApiService()})
-    : _api = api;
+  const AnimalApiRepository({this.api = const AdotaApiService()});
 
   Future<PaginaAnimais> _buscar({
     String? categoria,
     String? anunciante,
     Object? cursor,
   }) async {
-    final resposta = await _api.solicitar(
+    final resposta = await api.solicitar(
       '/animais',
       autenticado: false,
       filtros: {
-        if (categoria != null) 'categoria': categoria,
-        if (anunciante != null) 'anunciante': anunciante,
+        'categoria': ?categoria,
+        'anunciante': ?anunciante,
         if (cursor is String) 'cursor': cursor,
       },
     );
@@ -44,10 +43,14 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
   Future<List<PetModel>> _buscarTodos({String? categoria, String? anunciante}) async {
     final animais = <PetModel>[];
     Object? cursor;
+    final cursores = <Object>{};
     do {
       final pagina = await _buscar(categoria: categoria, anunciante: anunciante, cursor: cursor);
       animais.addAll(pagina.animais);
       cursor = pagina.cursor;
+      if (cursor != null && !cursores.add(cursor)) {
+        throw StateError('A paginação retornou um cursor repetido.');
+      }
     } while (cursor != null);
     return animais;
   }
@@ -69,12 +72,12 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
 
   @override
   Future<PetModel> buscarPorId(String id) async => PetModel.fromJson(
-    await _api.solicitar(_caminho(id), autenticado: false),
+    await api.solicitar(_caminho(id), autenticado: false),
   );
 
   @override
   Future<void> cadastrarAnimal(PetModel animal) async {
-    await _api.solicitar('/animais', corpo: {
+    await api.solicitar('/animais', corpo: {
       'id': animal.id.isEmpty ? gerarNovoId() : animal.id,
       ..._dados(animal),
     });
@@ -82,18 +85,18 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
 
   @override
   Future<void> atualizarAnimal(PetModel animal) async {
-    await _api.solicitar(_caminho(animal.id), metodo: 'PUT', corpo: _dados(animal));
+    await api.solicitar(_caminho(animal.id), metodo: 'PUT', corpo: _dados(animal));
   }
 
   @override
   Future<void> marcarComoAdotado(String id, bool adotado) async {
-    await _api.solicitar('${_caminho(id)}/adocao',
+    await api.solicitar('${_caminho(id)}/adocao',
         metodo: 'PATCH', corpo: {'adotado': adotado});
   }
 
   @override
   Future<void> excluirAnimal(String id) async {
-    await _api.solicitar(_caminho(id), metodo: 'DELETE');
+    await api.solicitar(_caminho(id), metodo: 'DELETE');
   }
 
   @override
