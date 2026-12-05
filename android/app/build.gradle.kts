@@ -28,11 +28,25 @@ android {
         versionName = flutter.versionName
     }
 
+    val releaseStore = System.getenv("ADOTA_ANDROID_KEYSTORE")
+    val releaseStorePassword = System.getenv("ADOTA_ANDROID_STORE_PASSWORD")
+    val releaseAlias = System.getenv("ADOTA_ANDROID_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("ADOTA_ANDROID_KEY_PASSWORD")
+    val releaseCredentials = listOf(releaseStore, releaseStorePassword, releaseAlias, releaseKeyPassword)
+    val releaseConfigured = releaseCredentials.all { !it.isNullOrBlank() }
+
+    if (releaseConfigured) {
+        signingConfigs.create("adotaRelease") {
+            storeFile = file(requireNotNull(releaseStore))
+            storePassword = releaseStorePassword
+            keyAlias = releaseAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseConfigured) signingConfigs.getByName("adotaRelease") else null
         }
     }
 }
