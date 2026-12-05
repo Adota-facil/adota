@@ -24,6 +24,8 @@ class AuthVisitante implements AuthRepository {
   @override
   Future<void> alterarSenha({required String senhaAtual,required String novaSenha}) async {}
   @override
+  Future<void> recuperarSenha({required String email}) async {}
+  @override
   Future<void> logout() async {}
   @override
   Future<void> excluirConta({required String senha}) async {}
