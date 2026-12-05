@@ -78,9 +78,12 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
               children: [
                 Icon(icone, color: Colors.blue, size: 20),
                 const SizedBox(width: 12),
-                Text(
-                  valor,
-                  style: const TextStyle(fontSize: 15, color: Colors.black54),
+                Expanded(
+                  child: Text(
+                    valor,
+                    softWrap: true,
+                    style: const TextStyle(fontSize: 15, color: Colors.black54),
+                  ),
                 ),
               ],
             ),
@@ -94,7 +97,7 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
