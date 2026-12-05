@@ -69,3 +69,16 @@ def test_verificacao_exige_https_cloudinary_e_bytes_identicos(monkeypatch):
         conferir_url(url, original)
     with pytest.raises(ValueError, match="Origem"):
         conferir_url("https://example.test/foto.png", original)
+
+
+def test_diagnostico_sintetico_sempre_limpa_a_imagem(monkeypatch):
+    from adota.migrar_cloudinary import testar_midia_sintetica
+    upload = Mock(return_value={"secure_url": "https://res.cloudinary.com/demo/teste.png"})
+    remover = Mock(return_value={"result": "ok"})
+    conferir = Mock(side_effect=ValueError("cópia não confere"))
+    monkeypatch.setattr("cloudinary.uploader.upload", upload)
+    monkeypatch.setattr("cloudinary.uploader.destroy", remover)
+    monkeypatch.setattr("adota.migrar_cloudinary.conferir_url", conferir)
+    assert testar_midia_sintetica() == {"upload": True, "integridade": False, "limpeza": True}
+    assert upload.call_args.kwargs["public_id"] == remover.call_args.args[0]
+    assert remover.call_args.args[0].startswith("adota-diagnostico/")
