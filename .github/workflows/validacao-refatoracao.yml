@@ -1,7 +1,7 @@
 name: Validacao Adota Facil
 on:
   push:
-    branches: ['feature/refatoracao-dashboard']
+    branches: ['feature/refatoracao-dashboard', 'main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,34 +56,3 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Configurar Firebase fictício para o APK de teste
-        run: |
-          mkdir -p android/app/src/debug
-          cp functions/test-fixtures/google-services.demo.json android/app/src/debug/google-services.json
-      - run: flutter build apk --debug --dart-define=ADOTA_EMULADORES=true --dart-define=ADOTA_API_PYTHON=true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: adota-facil-apk-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          retention-days: 7
-          if-no-files-found: error
-
-  apk-homologacao:
-    needs: [api, flutter]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-      - run: flutter pub get
-      - name: Validar API externa e gerar APK de homologacao
-        shell: pwsh
-        run: ./api_python/gerar_apk_homologacao.ps1 -ApiUrl https://adota-facil-api-homologacao.onrender.com
-      - uses: actions/upload-artifact@v4
-        with:
-          name: adota-facil-apk-homologacao
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          retention-days: 7
-          if-no-files-found: error
