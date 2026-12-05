@@ -36,7 +36,7 @@ class AdotaApiService {
   Future<Map<String, dynamic>> enviarFoto(Uint8List foto, {String? animal}) =>
       _enviar(
         '/fotos',
-        filtros: {if (animal != null) 'animal': animal},
+        filtros: {'animal': ?animal},
         metodo: 'POST',
         autenticado: true,
         foto: foto,
@@ -62,7 +62,7 @@ class AdotaApiService {
             ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host))) {
       throw StateError('A API precisa utilizar HTTPS.');
     }
-    final pedido = http.Request(metodo, uri);
+    final pedido = http.Request(metodo, uri)..followRedirects = false;
     if (autenticado) {
       final token = await FirebaseAuth.instance.currentUser?.getIdToken(renovarToken);
       if (token == null) throw StateError('Entre na sua conta.');
