@@ -1,0 +1,71 @@
+import base64
+import io
+from unittest.mock import Mock
+
+import pytest
+from PIL import Image
+
+from adota.migrar_cloudinary import conferir_url, decodificar, inventario, plano
+
+
+def foto(cor="red"):
+    buffer = io.BytesIO()
+    Image.new("RGB", (20, 20), cor).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def b64(dados):
+    return base64.b64encode(dados).decode()
+
+
+def test_plano_preserva_bytes_ordem_e_elimina_repeticoes():
+    a, b = foto(), foto("blue")
+    dados = {"anuncianteId": "teste", "fotoBase64": b64(a),
+             "fotosBase64": [b64(a), b64(b)]}
+    assert plano(dados) == [a, b]
+    assert dados["fotoBase64"] == b64(a)
+
+
+def test_plano_nao_modifica_registros_mistos_ou_invalidos():
+    with pytest.raises(ValueError, match="misto"):
+        plano({"anuncianteId": "teste", "fotoBase64": b64(foto()),
+               "fotoUrl": "https://example.test/foto"})
+    with pytest.raises(ValueError, match="Proprietário"):
+        plano({"fotoBase64": b64(foto())})
+    with pytest.raises(ValueError, match="Base64"):
+        decodificar("!!!")
+    with pytest.raises(OSError):
+        decodificar(b64(b"arquivo invalido"))
+
+
+def test_inventario_somente_leitura_nao_copia_perfis():
+    db = Mock()
+    doc = Mock()
+    doc.to_dict.return_value = {"anuncianteId": "teste", "fotoBase64": b64(foto())}
+    db.collection.return_value.select.return_value.limit.return_value.stream.return_value = [doc]
+    resultado = inventario(db)
+    assert resultado["animais"]["elegiveis"] == 1
+    assert resultado["animais"]["fotos"] == 1
+    assert resultado["usuarios"]["base64_revisao_privacidade"] == 1
+    assert resultado["animaisArquivados"]["base64_revisao_privacidade"] == 1
+    doc.reference.update.assert_not_called()
+    db.transaction.assert_not_called()
+
+
+def test_verificacao_exige_https_cloudinary_e_bytes_identicos(monkeypatch):
+    url = "https://res.cloudinary.com/demo/image/upload/teste.png"
+    original = foto()
+    resposta = Mock()
+    resposta.geturl.return_value = url
+    resposta.read.return_value = original
+    contexto = Mock()
+    contexto.__enter__ = Mock(return_value=resposta)
+    contexto.__exit__ = Mock(return_value=False)
+    abrir = Mock(return_value=contexto)
+    monkeypatch.setattr("adota.migrar_cloudinary.urlopen", abrir)
+    conferir_url(url, original)
+    resposta.read.return_value = b"alterado"
+    with pytest.raises(ValueError, match="Integridade"):
+        conferir_url(url, original)
+    with pytest.raises(ValueError, match="Origem"):
+        conferir_url("https://example.test/foto.png", original)
