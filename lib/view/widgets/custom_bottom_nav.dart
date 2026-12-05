@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
-  final Function(int) onTap;
+  final ValueChanged<int> onTap;
 
   const CustomBottomNav({
     super.key,
@@ -12,34 +12,25 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 140,
-      decoration: const BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 25.0,
-            offset: Offset(0, -3),
-          ),
-        ],
-        color: Color(0xFFF9A86B),
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(25.0),
-          topRight: Radius.circular(25.0),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 20.0),
+    return Material(
+      color: const Color(0xFFF9A86B),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
+      elevation: 12,
+      clipBehavior: Clip.antiAlias,
       child: SafeArea(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(child: _buildNavItem(Icons.home, 'Início', 0)),
-            Expanded(child: _buildNavItem(Icons.pets, 'Pets', 1)),
-            Expanded(child: _buildCenterButton(2, context)),
-            Expanded(child: _buildNavItem(Icons.person_outline, 'Perfil', 3)),
-            Expanded(child: _buildNavItem(Icons.settings, 'Config.', 4)),
-          ],
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _buildNavItem(Icons.home, 'Início', 0)),
+              Expanded(child: _buildNavItem(Icons.pets, 'Pets', 1)),
+              Expanded(child: _buildNavItem(Icons.add, 'Anunciar', 2)),
+              Expanded(child: _buildNavItem(Icons.person_outline, 'Perfil', 3)),
+              Expanded(child: _buildNavItem(Icons.settings, 'Config.', 4)),
+            ],
+          ),
         ),
       ),
     );
@@ -47,59 +38,51 @@ class CustomBottomNav extends StatelessWidget {
 
   Widget _buildNavItem(IconData icon, String label, int index) {
     final isSelected = currentIndex == index;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: () => onTap(index),
-          icon: Icon(icon),
-          color: Colors.white,
-          iconSize: 32,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
-      ],
-    );
-  }
+    final isCenter = index == 2;
 
-  Widget _buildCenterButton(int index, BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 45,
-          height: 45,
-          decoration: const BoxDecoration(
-            color: Color(0xFF4285F4),
-            shape: BoxShape.circle,
-          ),
-          child: IconButton(
-            onPressed: () => onTap(index),
-            icon: const Icon(Icons.add),
-            color: Colors.white,
-            iconSize: 30,
-            padding: EdgeInsets.zero,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: () => onTap(index),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 48,
+                child: Center(
+                  child: isCenter
+                      ? Container(
+                          width: 46,
+                          height: 46,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF4285F4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.add, color: Colors.white, size: 30),
+                        )
+                      : Icon(icon, color: Colors.white, size: 28),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 5),
-        const Text(
-          'Anunciar',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: Colors.white, fontSize: 14),
-        ),
-      ],
+      ),
     );
   }
 }
