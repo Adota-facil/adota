@@ -74,3 +74,37 @@ def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
         assert apagou.status_code == 200, apagou.text
         assert not projeto.db.collection("usuarios").document(uid_exclusao).get().exists
         assert cliente.get(f"/midias/{foto_perfil['id']}").status_code == 404
+
+def test_recuperacao_senha_auth_emulado():
+    projeto = firebase()
+    assert projeto.demo
+    email = f"{uuid4().hex}@example.test"
+    antiga = "senha-antiga-2026!"
+    nova = "senha-nova-2026!"
+    conta = auth.create_user(email=email, password=antiga, app=projeto.app)
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    origem = f"http://{host}"
+    api = f"{origem}/identitytoolkit.googleapis.com/v1/accounts"
+    chave = {"key": "fake-api-key"}
+    try:
+        solicitacao = httpx.post(
+            f"{api}:sendOobCode", params=chave,
+            json={"requestType": "PASSWORD_RESET", "email": email},
+        )
+        solicitacao.raise_for_status()
+        codigos = httpx.get(f"{origem}/emulator/v1/projects/{projeto.projeto}/oobCodes")
+        codigos.raise_for_status()
+        codigo = next(c["oobCode"] for c in codigos.json()["oobCodes"]
+                      if c["email"] == email and c["requestType"] == "PASSWORD_RESET")
+        alteracao = httpx.post(f"{api}:resetPassword", params=chave,
+                               json={"oobCode": codigo, "newPassword": nova})
+        alteracao.raise_for_status()
+        def login(senha):
+            return httpx.post(f"{api}:signInWithPassword", params=chave,
+                              json={"email": email, "password": senha, "returnSecureToken": True})
+        assert login(antiga).status_code == 400
+        assert login(nova).status_code == 200
+        assert httpx.post(f"{api}:resetPassword", params=chave,
+                          json={"oobCode": codigo, "newPassword": antiga}).status_code == 400
+    finally:
+        auth.delete_user(conta.uid, app=projeto.app)
