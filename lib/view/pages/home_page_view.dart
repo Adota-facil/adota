@@ -265,7 +265,10 @@ class _ListaDePets extends StatelessWidget {
         itemBuilder: (context, index) {
           return SizedBox(
             width: 170,
-            child: PetCardWidget(pet: controller.animais[index]),
+            child: PetCardWidget(
+              pet: controller.animais[index],
+              permitirDetalhes: !controller.exibindoCache,
+            ),
           );
         },
       ),

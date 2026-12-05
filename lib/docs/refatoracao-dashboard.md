@@ -305,3 +305,5 @@ e mantenha deploy automático desligado até aprovar a transição.
 A configuração ADOTA_SOMENTE_LEITURA permanece ativa e ADOTA_FCM desligado
 até essa aprovação. Nenhum serviço pago é necessário para as etapas
 de acabamento; não publicar Cloud Functions que exijam Blaze sem autorização.
+
+A pesquisa também reutiliza a primeira página pública em cache e aplica os filtros localmente antes de obter os resultados reais. Os cards provisórios não permitem abrir detalhes ou editar anúncios até a resposta atual do servidor. Registros mistos com Base64 não têm suas URLs substituídas pelo cache; o app mantém a prioridade de imagem legada.

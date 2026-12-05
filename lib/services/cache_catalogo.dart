@@ -65,8 +65,10 @@ class CacheCatalogo {
       final prefs = await SharedPreferences.getInstance();
       final itens = animais.take(25).map((pet) => pet.copyWith(
         usuarioNome: '',
-        fotoUrl: urlPublicaCloudinary(pet.fotoUrl) ? pet.fotoUrl : '',
-        fotos: pet.fotos.where(urlPublicaCloudinary).toList(),
+        fotoUrl: pet.fotoBase64.isEmpty && pet.fotosBase64.isEmpty &&
+            urlPublicaCloudinary(pet.fotoUrl) ? pet.fotoUrl : '',
+        fotos: pet.fotoBase64.isEmpty && pet.fotosBase64.isEmpty
+            ? pet.fotos.where(urlPublicaCloudinary).toList() : const [],
         fotoBase64: '',
         fotosBase64: const [],
       ).toJson()).toList();

@@ -10,6 +10,7 @@ class PesquisaAnimalController extends ChangeNotifier {
   FiltroPesquisaAnimal _filtro = const FiltroPesquisaAnimal();
   Object? _cursor;
   bool temMais = true, carregando = false, _encerrado = false;
+  bool exibindoCache = false;
   String? erro;
   int _geracao = 0;
 
@@ -18,26 +19,44 @@ class PesquisaAnimalController extends ChangeNotifier {
     _filtro = filtro;
     _cursor = null;
     animais = [];
+    exibindoCache = false;
     temMais = true;
-    await _carregar(_geracao);
+    await _carregar(_geracao, primeira: true);
   }
 
   Future<void> carregarMais() async {
-    if (!carregando && temMais) await _carregar(_geracao);
+    if (!carregando && temMais) {
+      await _carregar(_geracao, primeira: _cursor == null || exibindoCache);
+    }
   }
 
-  Future<void> _carregar(int geracao) async {
+  Future<void> _carregar(int geracao, {required bool primeira}) async {
     if (_encerrado) return;
+    final filtro = _filtro;
     carregando = true;
     erro = null;
     notifyListeners();
     try {
-      final pagina = await _repository.pesquisar(_filtro, cursor: _cursor);
+      if (primeira && animais.isEmpty && _repository.cache != null) {
+        final cache = _repository.cache!;
+        final categoria = filtro.categoria.isEmpty ? 'Todos' : filtro.categoria;
+        final salvos = await cache.ler(categoria) ??
+            (categoria == 'Todos' ? null : await cache.ler('Todos'));
+        if (_encerrado || geracao != _geracao) return;
+        if (salvos != null) {
+          animais = salvos.where(filtro.corresponde).toList();
+          exibindoCache = animais.isNotEmpty;
+          notifyListeners();
+        }
+      }
+      final pagina = await _repository.pesquisar(filtro, cursor: primeira ? null : _cursor);
       if (_encerrado || geracao != _geracao) return;
-      final ids = animais.map((p)=>p.id).toSet();
-      animais = [...animais, ...pagina.animais.where((p)=>ids.add(p.id))];
+      final anteriores = primeira ? <PetModel>[] : animais;
+      final ids = anteriores.map((p) => p.id).toSet();
+      animais = [...anteriores, ...pagina.animais.where((p) => ids.add(p.id))];
       _cursor = pagina.cursor;
       temMais = pagina.temMais;
+      exibindoCache = false;
     } catch (_) {
       if (!_encerrado && geracao == _geracao) erro = 'Não foi possível pesquisar. Tente novamente.';
     } finally {
@@ -49,5 +68,9 @@ class PesquisaAnimalController extends ChangeNotifier {
   }
 
   @override
-  void dispose() { _encerrado = true; super.dispose(); }
+  void dispose() {
+    _encerrado = true;
+    _geracao++;
+    super.dispose();
+  }
 }

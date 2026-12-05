@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:adota_facil/controllers/home_controller.dart';
+import 'package:adota_facil/controllers/pesquisa_animal_controller.dart';
+import 'package:adota_facil/models/repositories/animal_repository.dart';
+import 'package:adota_facil/models/repositories/pesquisa_animal_repository.dart';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/services/armazenamento_base64.dart';
 import 'package:adota_facil/services/cache_catalogo.dart';
@@ -13,7 +16,6 @@ const foto = 'https://res.cloudinary.com/demo/image/upload/v1/pet.jpg';
 PetModel pet(String id, {String especie = 'Cachorro'}) => PetModel(
   id: id, nome: id, especie: especie, statusSaude: '', idade: '',
   porte: '', genero: 'macho', fotoUrl: foto, fotos: [foto],
-  fotoBase64: 'base64-legado', fotosBase64: ['base64-legado'],
   usuarioNome: 'Nome não armazenado',
 );
 
@@ -26,6 +28,12 @@ class CatalogoLento extends CatalogoVazio {
   Future<List<PetModel>> buscarPorCategoria(String categoria) => gatos.future;
 }
 
+class PaginaLenta implements AnimalPaginadoRepository {
+  final resposta = Completer<PaginaAnimais>();
+  @override
+  Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor}) => resposta.future;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -34,8 +42,12 @@ void main() {
     var agora = DateTime(2026, 12, 5);
     final cache = CacheCatalogo(escopo: 'teste', agora: () => agora);
     final outro = CacheCatalogo(escopo: 'outro', agora: () => agora);
-    await cache.salvar('Todos', [pet('Lua')]);
-    final salvo = (await cache.ler('Todos'))!.single;
+    await cache.salvar('Todos', [pet('Lua'), pet('Misto').copyWith(fotoBase64: 'legado', fotosBase64: ['legado'])]);
+    final lista = (await cache.ler('Todos'))!;
+    final salvo = lista.first;
+    expect(lista.last.fotoUrl, isEmpty);
+    expect(lista.last.fotos, isEmpty);
+    expect(lista.last.fotoBase64, isEmpty);
     expect(salvo.fotoUrl, foto);
     expect(salvo.fotoBase64, isEmpty);
     expect(salvo.fotosBase64, isEmpty);
@@ -113,5 +125,23 @@ void main() {
     expect(controller.animais.single.nome, 'Gato');
     expect(controller.categoriaSelecionada, 'Gato');
     expect(controller.carregando, isFalse);
+  });
+
+  test('pesquisa exibe somente resultados provisórios compatíveis e troca pela página atual', () async {
+    final cache = CacheCatalogo(escopo: 'teste');
+    await cache.salvar('Todos', [pet('Lua', especie: 'Gato'), pet('Boby')]);
+    final repo = PaginaLenta();
+    final pesquisa = PesquisaAnimalController(PesquisaAnimalRepository(repository: repo, cache: cache));
+    addTearDown(pesquisa.dispose);
+    final futuro = pesquisa.pesquisar(const FiltroPesquisaAnimal(categoria: 'Gato'));
+    await Future<void>.delayed(Duration.zero);
+    expect(pesquisa.animais.single.nome, 'Lua');
+    expect(pesquisa.exibindoCache, isTrue);
+    expect(pesquisa.carregando, isTrue);
+    repo.resposta.complete(PaginaAnimais([pet('Mel', especie: 'Gato')], null, false));
+    await futuro;
+    expect(pesquisa.animais.single.nome, 'Mel');
+    expect(pesquisa.exibindoCache, isFalse);
+    expect((await cache.ler('Gato'))!.single.nome, 'Mel');
   });
 }

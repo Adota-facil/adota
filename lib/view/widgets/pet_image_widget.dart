@@ -43,7 +43,7 @@ class PetImageWidget extends StatelessWidget {
     final cacheWidth = largura != null && largura > 0
         ? (largura * pixelRatio).ceil().clamp(1, 2048).toInt()
         : null;
-    if (cachePublica && CacheCatalogo.urlPublicaCloudinary(fotoUrl)) {
+    if (fotoBase64.isEmpty && cachePublica && CacheCatalogo.urlPublicaCloudinary(fotoUrl)) {
       return CachedNetworkImage(
         imageUrl: fotoUrl,
         cacheManager: _cacheFotos,
