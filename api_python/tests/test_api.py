@@ -126,3 +126,17 @@ def test_cloudinary_exclusao_aceita_arquivo_ja_removido(monkeypatch):
     monkeypatch.setattr("cloudinary.uploader.destroy", excluir)
     Fotos(Mock(), False).apagar_arquivo("id", "adota/teste/id")
     excluir.assert_called_once_with("adota/teste/id", resource_type="image", invalidate=True, timeout=15)
+
+
+def test_verificar_cloudinary_sem_gravacao(monkeypatch):
+    from adota.media import verificar_cloudinary
+    ping = Mock(return_value={"status": "ok"})
+    monkeypatch.setattr("cloudinary.api.ping", ping)
+    monkeypatch.delenv("CLOUDINARY_URL", raising=False)
+    assert verificar_cloudinary() == "nao_configurado"
+    ping.assert_not_called()
+    monkeypatch.setenv("CLOUDINARY_URL", "cloudinary://fake:fake@demo")
+    assert verificar_cloudinary() == "ok"
+    ping.assert_called_once_with(timeout=10)
+    ping.side_effect = RuntimeError("Erro simulado")
+    assert verificar_cloudinary() == "falha"
