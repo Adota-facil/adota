@@ -67,8 +67,15 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final repo = _EdicaoFake();
     await tester.pumpWidget(MaterialApp(
-      home: EditarPerfilView(usuario: _usuario, repositorio: repo),
+      home: Scaffold(body: Builder(builder: (context) => TextButton(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => EditarPerfilView(usuario: _usuario, repositorio: repo),
+        )),
+        child: const Text('Abrir edição'),
+      ))),
     ));
+    await tester.tap(find.text('Abrir edição'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Nome atualizado');
     await tester.ensureVisible(find.text('Salvar alterações'));
     await tester.tap(find.text('Salvar alterações'));
