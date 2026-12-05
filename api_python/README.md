@@ -20,7 +20,7 @@ $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
 python -m uvicorn adota.main:app --app-dir api_python --host 0.0.0.0 --port 8000
 ```
 
-Abra `http://localhost:8000/docs` para consultar e testar os endpoints. O APK do CI usa `10.0.2.2:8000` no emulador Android. As fotos de demonstração ficam em disco na pasta `media-demo` do processo, ou no diretório definido em `ADOTA_MEDIA_DEMO`. Use `ADOTA_DEMO_MEDIA_URL` para ajustar a origem retornada em testes locais fora do Android.
+Abra `http://localhost:8000/docs` para consultar e testar os endpoints. O APK histórico de emulador usa `10.0.2.2:8000` no emulador Android. As fotos de demonstração ficam em disco na pasta `media-demo` do processo, ou no diretório definido em `ADOTA_MEDIA_DEMO`. Use `ADOTA_DEMO_MEDIA_URL` para ajustar a origem retornada em testes locais fora do Android.
 
 Para executar os testes unitários, rode `python -m pytest -q` dentro de `api_python`. Para executar também a integração, defina `ADOTA_INTEGRACAO=1` com os dois emuladores em execução e rode o mesmo comando. O CI separa os testes unitários da execução emulada.
 
@@ -34,8 +34,12 @@ Na configuração manual do Render, o diretório raiz é `api_python`, o comando
 
 Para uma compilação Flutter conectada à API externa, use `--dart-define=ADOTA_API_PYTHON=true` e `--dart-define=ADOTA_API_URL=https://ENDERECO-DA-API`. A versão anterior permanece selecionável durante a homologação. Faça a troca das rotas e dos gatilhos de adoção de forma coordenada para evitar registros de histórico duplicados. Apps antigos que escrevem diretamente no Firestore precisam ser considerados no corte.
 
-No Windows, execute `./api_python/gerar_apk_homologacao.ps1 -ApiUrl https://ENDERECO-DA-API` a partir da raiz para gerar o APK de teste em aparelho físico. O script confere a configuração Android do Firebase e usa a origem HTTPS informada.
+Somente após o merge aprovado na main, no Windows, execute `./api_python/gerar_apk_homologacao.ps1 -ApiUrl https://ENDERECO-DA-API` a partir da raiz para gerar o APK de teste em aparelho físico. O script confere a configuração Android do Firebase e usa a origem HTTPS informada.
 
 Para validar as notificações, mantenha `ADOTA_FCM=0` durante a homologação pública inicial. Após aprovar a mudança, use `ADOTA_FCM=1` para notificar os inscritos em `novos_animais` depois de cadastrar um anúncio pela API Python. Coordene a troca com o gatilho antigo `notificarNovoAnimal`, caso ele esteja implantado, para evitar notificações duplicadas. Falhas no FCM são registradas e o anúncio permanece salvo.
 
 O Cloudinary recebe apenas novos uploads pela API. As fotos legadas continuam referenciadas no Firestore. A exclusão pela API limpa a mídia registrada no Cloudinary e anonimiza os dados vinculados. Objetos antigos do Firebase Storage dependem de inventário e procedimento de limpeza próprio. As regras do Firestore devem ser homologadas e publicadas junto à versão aprovada para bloquear escritas de clientes antigos durante a exclusão de conta. Nunca exponha chaves administrativas no app.
+
+## Política de compilação durante a revisão
+
+O GitHub Actions executa os testes e auditorias sem gerar APK. A produção de um novo APK fica para uma etapa explícita após o merge na main. O serviço Render de homologação deve continuar em modo somente leitura e com FCM desativado até a autorização da equipe para a transição.
