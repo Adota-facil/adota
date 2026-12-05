@@ -3,6 +3,7 @@ import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:http/http.dart' as http;
 
 class FotosEnviadas {
   final List<Future<void> Function()> _limpezas = [];
@@ -17,6 +18,42 @@ class FotosEnviadas {
 
 class ArmazenamentoFotosService {
   static const limiteBytes = 5 * 1024 * 1024;
+
+  static Future<Uint8List> baixar(String url, {http.Client? cliente}) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) throw StateError('Endereço da foto inválido.');
+    if (uri.scheme == 'https' && uri.host == 'res.cloudinary.com' &&
+        uri.userInfo.isEmpty && !uri.hasPort) {
+      final transporte = cliente ?? http.Client();
+      try {
+        final pedido = http.Request('GET', uri)..followRedirects = false;
+        final resposta = await transporte.send(pedido).timeout(const Duration(seconds: 30));
+        if (resposta.statusCode != 200 ||
+            (resposta.contentLength ?? 0) > limiteBytes) {
+          throw StateError('Foto indisponível ou muito grande.');
+        }
+        final bytes = BytesBuilder(copy: false);
+        await for (final trecho in resposta.stream.timeout(const Duration(seconds: 30))) {
+          if (bytes.length + trecho.length > limiteBytes) {
+            throw StateError('Foto muito grande.');
+          }
+          bytes.add(trecho);
+        }
+        if (bytes.isEmpty) throw StateError('Foto indisponível.');
+        return bytes.takeBytes();
+      } finally {
+        if (cliente == null) transporte.close();
+      }
+    }
+    if (uri.scheme != 'gs' &&
+        !(uri.scheme == 'https' &&
+          ['firebasestorage.googleapis.com', 'storage.googleapis.com'].contains(uri.host))) {
+      throw StateError('Origem de foto não suportada.');
+    }
+    final bytes = await FirebaseStorage.instance.refFromURL(url).getData(limiteBytes);
+    if (bytes == null || bytes.isEmpty) throw StateError('Foto indisponível.');
+    return bytes;
+  }
 
   Future<FotosEnviadas> salvar({required String uid, required String pasta, required List<Uint8List> fotos}) async {
     if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('Sessão inválida.');
