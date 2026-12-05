@@ -27,10 +27,10 @@ def test_plano_preserva_bytes_ordem_e_elimina_repeticoes():
 
 
 def test_plano_nao_modifica_registros_mistos_ou_invalidos():
-    with pytest.raises(ValueError, match="misto"):
+    with pytest.raises(ValueError, match="url_e_base64"):
         plano({"anuncianteId": "teste", "fotoBase64": b64(foto()),
                "fotoUrl": "https://example.test/foto"})
-    with pytest.raises(ValueError, match="Proprietário"):
+    with pytest.raises(ValueError, match="proprietario_invalido"):
         plano({"fotoBase64": b64(foto())})
     with pytest.raises(ValueError, match="Base64"):
         decodificar("!!!")
