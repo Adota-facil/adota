@@ -26,13 +26,20 @@ service cloud.firestore {
       allow create: if proprio(usuarioId)
           && !request.resource.data.keys().hasAny(['admin', 'role', 'roles', 'permissoes', 'bloqueado', 'exclusaoPendente'])
           && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos']
+          && fotoPerfilValida(request.resource.data, request.resource.data.keys())
           && request.resource.data.email == request.auth.token.email;
       allow update: if proprio(usuarioId)
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin', 'role', 'roles', 'permissoes', 'bloqueado', 'exclusaoPendente'])
           && request.resource.data.tipo in ['adotante', 'anunciante', 'ambos']
+          && fotoPerfilValida(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
               || (request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email));
       allow delete: if false;
+    }
+
+    function fotoPerfilValida(dados, alterados) {
+      return textoValido(dados, alterados, 'fotoBase64', 819200)
+          && textoValido(dados, alterados, 'fotoUrl', 4096);
     }
 
     function camposAnuncio() {

@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
-import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/view/widgets/ajuste_foto_widget.dart';
 import 'package:flutter/material.dart';
@@ -39,19 +38,14 @@ class PerfilUsuarioController extends ChangeNotifier {
 
     _carregandoFoto = true;
     notifyListeners();
-    FotosEnviadas? fotos;
-    var persistido = false;
     try {
-      fotos = await ArmazenamentoFotosService().salvar(uid: usuarioId, pasta: 'usuarios/$usuarioId', fotos: [bytesAjustados]);
-      await _usuarioRepository.salvarFoto(usuarioId, fotos.urls.first);
-      persistido = true;
+      await _usuarioRepository.salvarFoto(usuarioId, bytesAjustados);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Foto de perfil atualizada!')),
         );
       }
     } catch (_) {
-      if (!persistido) await fotos?.limpar();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível salvar a foto.')),

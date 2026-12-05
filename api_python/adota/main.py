@@ -212,7 +212,7 @@ def moderar_denuncia(id_denuncia: IdRota, dados: Motivo, operador=Depends(admini
 
 
 @app.post("/fotos")
-async def enviar_foto(request: Request, animal: Annotated[Identificador | None, Query()] = None,
+async def enviar_foto(request: Request, animal: Annotated[Identificador, Query()],
                       pessoa=Depends(usuario), fotos=Depends(midias)):
     dados = bytearray()
     async for parte in request.stream():

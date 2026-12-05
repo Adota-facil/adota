@@ -70,9 +70,10 @@ def test_indicadores_e_controle_admin(controle):
 
 def test_upload_exige_sessao_e_limita_tamanho(controle):
     cliente, _, _, fotos = controle
-    assert cliente.post("/fotos", content=b"foto").status_code == 401
+    assert cliente.post("/fotos?animal=pet", content=b"foto").status_code == 401
     headers = {"Authorization": "Bearer teste"}
-    assert cliente.post("/fotos", content=b"x" * (5 * 1024 * 1024 + 1), headers=headers).status_code == 413
+    assert cliente.post("/fotos", content=b"foto", headers=headers).status_code == 422
+    assert cliente.post("/fotos?animal=pet", content=b"x" * (5 * 1024 * 1024 + 1), headers=headers).status_code == 413
     fotos.enviar.return_value = {"id": "f", "url": "https://teste.invalid/f"}
     assert cliente.post("/fotos?animal=pet", content=b"foto", headers=headers).json()["id"] == "f"
     assert fotos.enviar.call_args.args[:3] == ("tutor", "pet", b"foto")

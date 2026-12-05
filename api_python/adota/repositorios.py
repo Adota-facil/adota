@@ -84,7 +84,8 @@ class Repositorio:
                     raise ErroAdota(409, "Identificador já utilizado.")
                 self.validar_fotos(t, uid, ref.id, valores, {})
                 t.create(ref, {**valores, "anuncianteId": uid, "usuarioNome": str(perfil.get("nome") or "")[:250],
-                               "adotado": False, "criadoEm": firestore.SERVER_TIMESTAMP})
+                               "adotado": False, "criadoEm": firestore.SERVER_TIMESTAMP,
+                               "notificacaoViaApi": True})
                 return
             if atual is None:
                 raise ErroAdota(404, "Animal não encontrado.")

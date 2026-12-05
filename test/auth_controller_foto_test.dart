@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/models/repositories/auth_repository.dart';
@@ -99,6 +100,41 @@ void main() {
     expect(sucesso, isTrue);
     expect(usuarioRepo.salvo, isNotNull);
     expect(usuarioRepo.salvo!.fotoBase64, 'abc123');
+  });
+
+  test('cadastro guarda a foto privada sem URL pública', () async {
+    final usuarioRepo = FakeUsuarioRepository();
+    final controller = AuthController(FakeAuthRepository(), usuarioRepo);
+    addTearDown(controller.dispose);
+
+    final sucesso = await controller.cadastrar(
+      nome: 'Maria',
+      email: 'maria@example.test',
+      senha: 'senha-de-teste',
+      tipo: 'adotante',
+      fotoBytes: Uint8List.fromList([1, 2, 3]),
+    );
+
+    expect(sucesso, isTrue);
+    expect(usuarioRepo.salvo!.fotoBase64, 'AQID');
+    expect(usuarioRepo.salvo!.fotoUrl, isEmpty);
+  });
+
+  test('foto acima do limite é recusada antes de salvar o perfil', () async {
+    final usuarioRepo = FakeUsuarioRepository();
+    final controller = AuthController(FakeAuthRepository(), usuarioRepo);
+    addTearDown(controller.dispose);
+
+    final sucesso = await controller.cadastrar(
+      nome: 'Maria',
+      email: 'maria@example.test',
+      senha: 'senha-de-teste',
+      tipo: 'adotante',
+      fotoBytes: Uint8List(600 * 1024 + 1),
+    );
+
+    expect(sucesso, isFalse);
+    expect(usuarioRepo.salvo, isNull);
   });
 
   test('deve usar fallback em base64 quando o storage principal falha', () async {

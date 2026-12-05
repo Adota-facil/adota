@@ -98,3 +98,17 @@ test('favoritos e dados privados permanecem isolados por conta',async()=>{
   await assertFails(getDoc(doc(outro,'usuarios','dono')));
   await assertSucceeds(updateDoc(doc(dono,'usuarios','dono'),{favoritos:[]}));
 });
+
+test('foto privada de perfil é substituída apenas pelo titular e tem limite', async () => {
+  const titular = env.authenticatedContext('dono').firestore();
+  const terceiro = env.authenticatedContext('outro').firestore();
+  const admin = env.authenticatedContext('admin', {admin:true}).firestore();
+  const perfil = doc(titular, 'usuarios', 'dono');
+  await assertSucceeds(updateDoc(perfil, {fotoBase64:'YWJj', fotoUrl:''}));
+  await assertFails(getDoc(doc(terceiro, 'usuarios', 'dono')));
+  await assertFails(getDoc(doc(admin, 'usuarios', 'dono')));
+  await assertFails(updateDoc(doc(terceiro, 'usuarios', 'dono'), {fotoBase64:'ZGVm'}));
+  await assertFails(updateDoc(perfil, {fotoBase64:'a'.repeat(819201)}));
+  await assertSucceeds(updateDoc(perfil, {fotoBase64:'ZGVm', fotoUrl:''}));
+  assert.equal((await getDoc(perfil)).data().fotoBase64, 'ZGVm');
+});

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:adota_facil/services/armazenamento_fotos_service.dart';
 import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 
 import 'package:adota_facil/models/repositories/auth_repository.dart';
@@ -44,14 +43,17 @@ class AuthController extends ChangeNotifier {
   }) async {
     _setCarregando(true);
     try {
+      final imagemPrivada = fotoBytes == null
+          ? fotoBase64 ?? ''
+          : EdicaoPerfilRepository.codificarFoto(fotoBytes);
       final uid = await _authRepository.cadastrar(email: email, senha: senha);
       final usuario = UsuarioModel(
         id: uid,
         nome: nome,
         email: email,
         telefone: telefone,
-        fotoUrl: fotoUrl ?? '',
-        fotoBase64: fotoBase64 ?? '',
+        fotoUrl: imagemPrivada.isEmpty ? fotoUrl ?? '' : '',
+        fotoBase64: imagemPrivada,
         tipo: tipo,
         tipoAnunciante: tipoAnunciante,
         estado: estado ?? '',
@@ -59,16 +61,6 @@ class AuthController extends ChangeNotifier {
       );
       await _usuarioRepository.salvar(usuario);
       _erro = null;
-      if (fotoBytes != null && fotoBytes.isNotEmpty) {
-        FotosEnviadas? fotos;
-        try {
-          fotos = await ArmazenamentoFotosService().salvar(uid: uid, pasta: 'usuarios/$uid', fotos: [fotoBytes]);
-          await EdicaoPerfilRepository().salvarFoto(uid, fotos.urls.first);
-        } catch (_) {
-          await fotos?.limpar();
-          _erro = 'Conta criada. Não foi possível salvar a foto; tente novamente no perfil.';
-        }
-      }
       return true;
     } catch (e) {
       _erro = _mensagemDeErro(e);
@@ -207,6 +199,9 @@ class AuthController extends ChangeNotifier {
   }
 
   String _mensagemDeErro(Object e) {
+    if (e is ArgumentError && e.message is String) {
+      return e.message as String;
+    }
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'email-already-in-use':

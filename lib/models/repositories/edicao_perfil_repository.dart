@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -15,9 +18,21 @@ class EdicaoPerfilRepository {
     });
   }
 
-  Future<void> salvarFoto(String uid, String url) async {
-    if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('Sessão inválida.');
-    await FirebaseFirestore.instance.collection('usuarios').doc(uid).update({'fotoUrl': url, 'fotoBase64': ''});
+  static String codificarFoto(Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > 600 * 1024) {
+      throw ArgumentError('A foto do perfil deve ter até 600 KB.');
+    }
+    return base64Encode(bytes);
+  }
+
+  Future<void> salvarFoto(String uid, Uint8List bytes) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('Sessão inválida.');
+    }
+    await FirebaseFirestore.instance.collection('usuarios').doc(uid).update({
+      'fotoUrl': '',
+      'fotoBase64': codificarFoto(bytes),
+    });
   }
 
   Future<void> solicitarEmail(String email, String senha) async {

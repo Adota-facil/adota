@@ -1,3 +1,4 @@
+import base64
 import io
 import os
 from uuid import uuid4
@@ -50,6 +51,7 @@ def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
         assert cliente.post("/animais", headers=outro, json=dados).status_code == 400
         resposta = cliente.post("/animais", headers=cabecalho, json=dados)
         assert resposta.status_code == 200, resposta.text
+        assert projeto.db.collection("animais").document(animal).get().get("notificacaoViaApi") is True
         assert cliente.get("/animais", params={"anunciante": tutor}).json()["itens"][0]["id"] == animal
         assert cliente.get(f"/midias/{midia['id']}").status_code == 200
         assert cliente.delete(f"/fotos/{midia['id']}", headers=cabecalho).status_code == 409
@@ -68,12 +70,18 @@ def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
         assert cliente.post(f"/admin/usuarios/{tutor}/desbloquear", headers=admin, json={"motivo": "Teste de liberação"}).status_code == 200
         assert cliente.post(f"/admin/animais/{animal}/arquivar", headers=admin, json={"motivo": "Teste de moderação"}).status_code == 200
 
-        uid_exclusao, sessao = entrar({"nome": "Conta de teste", "tipo": "adotante"})
-        foto_perfil = cliente.post("/fotos", content=foto.getvalue(), headers=sessao).json()
+        uid_exclusao, sessao = entrar({
+            "nome": "Conta de teste", "tipo": "anunciante",
+            "fotoBase64": base64.b64encode(foto.getvalue()).decode(),
+        })
+        assert cliente.post("/fotos", content=foto.getvalue(), headers=sessao).status_code == 422
+        upload = cliente.post("/fotos", params={"animal": uuid4().hex},
+                              content=foto.getvalue(), headers=sessao)
+        assert upload.status_code == 200, upload.text
         apagou = cliente.post("/contas/excluir", headers=sessao)
         assert apagou.status_code == 200, apagou.text
         assert not projeto.db.collection("usuarios").document(uid_exclusao).get().exists
-        assert cliente.get(f"/midias/{foto_perfil['id']}").status_code == 404
+        assert cliente.get(f"/midias/{upload.json()['id']}").status_code == 404
 
 def test_recuperacao_senha_auth_emulado():
     projeto = firebase()
@@ -111,7 +119,6 @@ def test_recuperacao_senha_auth_emulado():
 
 
 def test_migracao_cloudinary_preserva_base64_e_registra_midia(monkeypatch):
-    import base64
     import hashlib
     from adota.migrar_cloudinary import copiar, plano
     projeto = firebase()

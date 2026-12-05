@@ -102,7 +102,6 @@ class _CadastroUsuarioViewState extends State<CadastroUsuarioView> {
 
     if (!mounted) return;
     if (sucesso) {
-      if (authController.erro != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authController.erro!)));
       Navigator.of(context)
         ..pop()
         ..pop();
