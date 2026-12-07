@@ -12,11 +12,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 
+from .chat import Chat
 from .infra import Firebase
 from .media import LIMITE_FOTO, Fotos, verificar_cloudinary
 from .notificacoes import notificar_novo_animal
 from .repositorios import Repositorio
-from .schemas import Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
+from .schemas import AbrirConversa, EnviarMensagem, Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
 from .servicos import contato, definir_bloqueio, excluir_conta, indicadores
 
 logger = logging.getLogger(__name__)
@@ -165,6 +166,29 @@ def registrar_adocao(id_animal: IdRota, dados: Adocao, pessoa=Depends(usuario), 
 def arquivar(id_animal: IdRota, pessoa=Depends(usuario), repo=Depends(repositorio)):
     repo.alterar_animal(pessoa["uid"], id_animal, "arquivar")
     return {"status": "ok"}
+
+
+@app.post("/conversas")
+def abrir_conversa(dados: AbrirConversa, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return Chat(repo.db).abrir(pessoa["uid"], dados.petId)
+
+
+@app.get("/conversas")
+def listar_conversas(cursor: Annotated[Identificador | None, Query()] = None,
+                     pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return Chat(repo.db).listar(pessoa["uid"], cursor)
+
+
+@app.get("/conversas/{conversa}/mensagens")
+def listar_mensagens(conversa: IdRota, cursor: Annotated[Identificador | None, Query()] = None,
+                     pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return Chat(repo.db).mensagens(pessoa["uid"], conversa, cursor)
+
+
+@app.post("/conversas/{conversa}/mensagens")
+def enviar_mensagem(conversa: IdRota, dados: EnviarMensagem,
+                     pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return Chat(repo.db).enviar(pessoa["uid"], conversa, dados.id, dados.texto)
 
 
 @app.get("/dashboard/resumo")

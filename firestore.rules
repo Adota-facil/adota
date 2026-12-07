@@ -21,6 +21,13 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.tipo in ['anunciante', 'ambos'];
     }
 
+    match /conversasAdocao/{conversaId} {
+      allow read, write: if false;
+      match /{documento=**} {
+        allow read, write: if false;
+      }
+    }
+
     match /usuarios/{usuarioId} {
       allow read: if proprio(usuarioId);
       allow create: if proprio(usuarioId)

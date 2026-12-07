@@ -49,3 +49,14 @@ class GrupoAdmin(str, Enum):
     animais = "animais"
     denuncias = "denuncias"
     auditoria = "auditoria"
+
+
+class AbrirConversa(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    petId: Identificador
+
+
+class EnviarMensagem(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    id: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
+    texto: Annotated[str, StringConstraints(min_length=1, max_length=2000)]

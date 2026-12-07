@@ -222,3 +222,36 @@ def test_cadastro_alteracao_de_senha_e_email_verificado():
             assert sessao.status_code == 200 and sessao.json()["localId"] == uid
         finally:
             auth.delete_user(uid, app=projeto.app)
+
+
+def test_chat_privado_cifrado_e_exclusao(monkeypatch):
+    projeto = firebase()
+    monkeypatch.setenv("ADOTA_CHAT_KEY_V1", base64.b64encode(os.urandom(32)).decode())
+    tutor, h_tutor = entrar({"nome": "Tutor", "tipo": "anunciante"})
+    adotante, h_adotante = entrar({"nome": "Adotante", "tipo": "adotante"})
+    _, terceiro = entrar({"nome": "Terceiro", "tipo": "adotante"}, admin=True)
+    pet = uuid4().hex
+    projeto.db.collection("animais").document(pet).set({"nome": "Lua", "anuncianteId": tutor, "adotado": False})
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        rota = "/conversas"
+        assert cliente.post(rota, json={"petId": pet}).status_code == 401
+        assert cliente.post(rota, json={"petId": pet}, headers=h_tutor).status_code == 400
+        resposta = cliente.post(rota, json={"petId": pet}, headers=h_adotante)
+        assert resposta.status_code == 200, resposta.text
+        conversa = resposta.json()["id"]
+        assert cliente.post(rota, json={"petId": pet}, headers=h_adotante).json()["id"] == conversa
+        msg = rota + "/" + conversa + "/mensagens"
+        dados = {"id": uuid4().hex, "texto": "Gostaria de adotar a Lua!"}
+        assert cliente.post(msg, json=dados, headers=h_adotante).status_code == 200
+        assert cliente.post(msg, json=dados, headers=h_adotante).status_code == 200
+        assert cliente.get(msg, headers=terceiro).status_code == 404
+        assert cliente.post(msg, json=dados, headers=terceiro).status_code == 404
+        recebidas = cliente.get(msg, headers=h_tutor).json()["itens"]
+        assert len(recebidas) == 1 and recebidas[0]["texto"] == dados["texto"] and not recebidas[0]["minha"]
+        ref = projeto.db.collection("conversasAdocao").document(conversa)
+        persistido = ref.collection("mensagensAdocao").document(dados["id"]).get().to_dict()
+        assert "texto" not in persistido and dados["texto"] not in str(persistido)
+        assert conversa in [c["id"] for c in cliente.get(rota, headers=h_tutor).json()["itens"]]
+        assert conversa not in [c["id"] for c in cliente.get(rota, headers=terceiro).json()["itens"]]
+        assert cliente.post("/contas/excluir", headers=h_adotante).status_code == 200
+        assert not ref.get().exists and not ref.collection("mensagensAdocao").document(dados["id"]).get().exists
