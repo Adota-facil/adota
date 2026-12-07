@@ -67,6 +67,14 @@ class HomeController extends ChangeNotifier
   @override
   bool get salvando => _salvando;
 
+  Future<void> invalidarCatalogo() async {
+    if (_encerrado) return;
+    _animais = [];
+    _exibindoCache = false;
+    _aoAtualizarAnimais?.call(const []);
+    await carregarAnimais();
+  }
+
   @override
   Future<void> carregarAnimais() =>
       _buscarPrimeiraPagina(_categoriaSelecionada, _erroCarregarAnimais);

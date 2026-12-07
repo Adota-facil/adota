@@ -23,6 +23,7 @@ void main() {
               'especie': 'Gato',
               'criadoEm': '2026-12-03T20:00:00Z',
             },
+            {'id': 'privado', 'nome': 'Já adotado', 'adotado': true},
           ],
           'proximo': primeira ? 'pagina-2' : null,
         })),

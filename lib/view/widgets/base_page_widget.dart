@@ -9,6 +9,7 @@ import 'package:adota_facil/view/widgets/appBar_Widget.dart';
 import 'package:adota_facil/view/widgets/custom_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:adota_facil/services/cache_catalogo.dart';
 
 class BasePageView extends StatefulWidget {
   const BasePageView({super.key});
@@ -106,7 +107,21 @@ class _BasePageViewState extends State<BasePageView> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    CacheCatalogo.alteracaoCatalogo.addListener(_catalogoAlterado);
+  }
+
+  void _catalogoAlterado() {
+    if (!mounted) return;
+    setState(() => _versaoPaginaPets++);
+    _ultimaAtualizacaoInicio = DateTime.now();
+    context.read<HomeController>().invalidarCatalogo();
+  }
+
+  @override
   void dispose() {
+    CacheCatalogo.alteracaoCatalogo.removeListener(_catalogoAlterado);
     _pageController.dispose();
     super.dispose();
   }

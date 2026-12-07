@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
 class CacheCatalogo {
+  static final alteracaoCatalogo = ValueNotifier<int>(0);
+  static void notificarAlteracao() => alteracaoCatalogo.value++;
   static const categorias = ['Todos', 'Cachorro', 'Gato', 'Outros'];
   static const validade = Duration(hours: 24);
   static const _maxCaracteres = 256000;

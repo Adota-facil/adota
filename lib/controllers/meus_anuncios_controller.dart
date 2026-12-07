@@ -53,6 +53,7 @@ class MeusAnunciosController extends ChangeNotifier {
       final novoValor = !pet.adotado;
       await _animalRepository.marcarComoAdotado(pet.id, novoValor);
       await CacheCatalogo.padrao()?.limpar();
+      CacheCatalogo.notificarAlteracao();
       final indice = _pets.indexWhere((p) => p.id == pet.id);
       if (indice != -1) _pets[indice] = pet.copyWith(adotado: novoValor);
       notifyListeners();
@@ -66,6 +67,7 @@ class MeusAnunciosController extends ChangeNotifier {
     try {
       await _animalRepository.excluirAnimal(petId);
       await CacheCatalogo.padrao()?.limpar();
+      CacheCatalogo.notificarAlteracao();
       _pets.removeWhere((p) => p.id == petId);
       notifyListeners();
       return true;
@@ -78,6 +80,7 @@ class MeusAnunciosController extends ChangeNotifier {
     try {
       await _animalRepository.atualizarAnimal(pet);
       await CacheCatalogo.padrao()?.limpar();
+      CacheCatalogo.notificarAlteracao();
       final indice = _pets.indexWhere((item) => item.id == pet.id);
       if (indice != -1) _pets[indice] = pet;
       notifyListeners();
