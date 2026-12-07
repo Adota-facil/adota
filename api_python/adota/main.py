@@ -181,8 +181,9 @@ def listar_conversas(cursor: Annotated[Identificador | None, Query()] = None,
 
 @app.get("/conversas/{conversa}/mensagens")
 def listar_mensagens(conversa: IdRota, cursor: Annotated[Identificador | None, Query()] = None,
+                     depois: Annotated[Identificador | None, Query()] = None,
                      pessoa=Depends(usuario), repo=Depends(repositorio)):
-    return Chat(repo.db).mensagens(pessoa["uid"], conversa, cursor)
+    return Chat(repo.db).mensagens(pessoa["uid"], conversa, cursor, depois)
 
 
 @app.post("/conversas/{conversa}/mensagens")

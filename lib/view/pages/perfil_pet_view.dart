@@ -9,7 +9,9 @@ import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:adota_facil/view/widgets/denuncia_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:adota_facil/services/adota_api_service.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:adota_facil/view/pages/login_view.dart';
+import 'package:adota_facil/view/pages/conversas_view.dart';
+import 'package:adota_facil/view/pages/perfil_anunciante_view.dart';
 import 'package:provider/provider.dart';
 
 class PerfilPetView extends StatelessWidget {
@@ -286,15 +288,27 @@ class PerfilPetView extends StatelessWidget {
                     eDonoDoPet: eDonoDoPet,
                     onAvaliarTapped: () =>
                         _mostrarDialogAvaliacao(context, controller),
+                    onPerfilPressed: pet.anuncianteId.isEmpty ? null : () {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => PerfilAnuncianteView(
+                        pet: pet, nome: controller.nomeAnunciante,
+                        quantidadeAvaliacoes: controller.quantidadeAvaliacoes,
+                        mediaAvaliacao: controller.mediaAvaliacao,
+                      )));
+                    },
                     onContatoPressed: () async {
+                      if (context.read<AuthController>().usuarioId == null) {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginView()));
+                      }
+                      if (!context.mounted || context.read<AuthController>().usuarioId == null) return;
                       try {
-                        final dados = await AdotaApiService().solicitar('/animais/${Uri.encodeComponent(pet.id)}/contato');
-                        final telefone = dados['telefone'] as String;
-                        if (!RegExp(r'^55[1-9]\d{9,10}$').hasMatch(telefone)) throw StateError('Contato inválido.');
-                        final uri = Uri.https('wa.me', '/$telefone', {'text': 'Olá! Vi o anúncio de ${pet.nome} no Adota Fácil e gostaria de saber mais sobre a adoção.'});
-                        if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw StateError('Não foi possível abrir o WhatsApp.');
+                        final dados = await const AdotaApiService().solicitar('/conversas', corpo: {'petId': pet.id});
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatAdocaoView(
+                          conversaId: dados['id'] as String, nome: controller.nomeAnunciante, petNome: pet.nome,
+                        )));
                       } catch (e) {
-                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is StateError ? e.message.toString() : 'Contato indisponível.')));
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(e is StateError ? e.message.toString() : 'Conversa indisponível.')));
                       }
                     },
                   );

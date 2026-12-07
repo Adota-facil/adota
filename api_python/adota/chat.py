@@ -151,15 +151,17 @@ class Chat:
         itens.sort(key=lambda d: d["atualizadoEm"] or "", reverse=True)
         return {"itens": itens, "proximo": docs[24].id if len(docs) > 25 else None}
 
-    def mensagens(self, uid, conversa, cursor=None):
+    def mensagens(self, uid, conversa, cursor=None, depois=None):
         _chave()
         _perfil_ativo(self.db, uid)
         ref = self.db.collection(COLECAO).document(validar_id(conversa))
         _participante(ref, uid)
         colecao = ref.collection(MENSAGENS)
-        consulta = colecao.order_by("criadoEm", direction=firestore.Query.DESCENDING)
-        if cursor:
-            doc = colecao.document(validar_id(cursor)).get()
+        if cursor and depois:
+            raise ErroAdota(400, "Use um cursor por vez.")
+        consulta = colecao.order_by("criadoEm", direction=firestore.Query.ASCENDING if depois else firestore.Query.DESCENDING)
+        if cursor or depois:
+            doc = colecao.document(validar_id(cursor or depois)).get()
             if not doc.exists:
                 raise ErroAdota(400, "Atualize a conversa.")
             consulta = consulta.start_after(doc)
