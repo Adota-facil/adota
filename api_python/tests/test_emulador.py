@@ -248,7 +248,12 @@ def test_chat_privado_cifrado_e_exclusao(monkeypatch):
         assert cliente.post(msg, json=dados, headers=terceiro).status_code == 404
         recebidas = cliente.get(msg, headers=h_tutor).json()["itens"]
         assert len(recebidas) == 1 and recebidas[0]["texto"] == dados["texto"] and not recebidas[0]["minha"]
+        resposta_tutor = {"id": uuid4().hex, "texto": "Vamos conversar!"}
+        assert cliente.post(msg, json=resposta_tutor, headers=h_tutor).status_code == 200
+        novas = cliente.get(msg, params={"depois": dados["id"]}, headers=h_adotante).json()["itens"]
+        assert len(novas) == 1 and novas[0]["texto"] == resposta_tutor["texto"] and not novas[0]["minha"]
         ref = projeto.db.collection("conversasAdocao").document(conversa)
+        assert (ref.get().get("revisarApos") - ref.get().get("atualizadoEm")).days >= 364
         persistido = ref.collection("mensagensAdocao").document(dados["id"]).get().to_dict()
         assert "texto" not in persistido and dados["texto"] not in str(persistido)
         assert conversa in [c["id"] for c in cliente.get(rota, headers=h_tutor).json()["itens"]]

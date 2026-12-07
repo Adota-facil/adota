@@ -148,8 +148,13 @@ class _ChatAdocaoViewState extends State<ChatAdocaoView> with WidgetsBindingObse
         _inicializado = true;
         _erro = null;
       });
-    } catch (_) {
-      if (mounted) setState(() => _erro = 'Não foi possível atualizar a conversa.');
+    } catch (e) {
+      if (mounted) setState(() {
+        if (e is StateError && ['Sessão inválida.', 'Conta indisponível.', 'Conversa indisponível.', 'Entre na sua conta.'].contains(e.message)) {
+          _mensagens.clear(); _cursor = null; _inicializado = false;
+        }
+        _erro = 'Não foi possível atualizar a conversa.';
+      });
     } finally {
       if (mounted) setState(() => _carregando = false);
     }

@@ -3,7 +3,7 @@ import binascii
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -64,6 +64,10 @@ def _participante(ref, uid, transacao=None):
     return dados
 
 
+def revisar_apos():
+    return datetime.now(timezone.utc) + timedelta(days=RETENCAO_DIAS)
+
+
 def _data(valor):
     return valor.isoformat() if isinstance(valor, datetime) else None
 
@@ -94,7 +98,8 @@ class Chat:
                 t.create(ref, {"petId": pet_id, "participantes": [uid, tutor],
                                "adotanteId": uid, "tutorId": tutor,
                                "criadoEm": firestore.SERVER_TIMESTAMP,
-                               "atualizadoEm": firestore.SERVER_TIMESTAMP})
+                               "atualizadoEm": firestore.SERVER_TIMESTAMP,
+                               "revisarApos": revisar_apos()})
             elif uid not in atual.get("participantes", []) or tutor not in atual.get("participantes", []):
                 raise ErroAdota(404, "Conversa indisponível.")
             return {"id": id_conversa}
@@ -119,8 +124,13 @@ class Chat:
                 if anterior.get("autorId") != uid or decifrar(anterior, conversa, mensagem) != texto.strip():
                     raise ErroAdota(409, "Identificador de mensagem já utilizado.")
                 return {"status": "ok"}
+            campo = "ultimoEnvioTutor" if uid == dados["tutorId"] else "ultimoEnvioAdotante"
+            anterior_envio = dados.get(campo)
+            if isinstance(anterior_envio, datetime) and (datetime.now(timezone.utc) - anterior_envio).total_seconds() < 0.75:
+                raise ErroAdota(429, "Aguarde um instante antes de enviar outra mensagem.")
             t.create(msg, {**cifrado, "autorId": uid, "criadoEm": firestore.SERVER_TIMESTAMP})
-            t.update(ref, {"atualizadoEm": firestore.SERVER_TIMESTAMP})
+            t.update(ref, {"atualizadoEm": firestore.SERVER_TIMESTAMP,
+                           campo: firestore.SERVER_TIMESTAMP, "revisarApos": revisar_apos()})
             return {"status": "ok"}
 
         return executar(db.transaction())
@@ -130,7 +140,7 @@ class Chat:
         _perfil_ativo(self.db, uid)
         colecao = self.db.collection(COLECAO)
         consulta = colecao.where(filter=FieldFilter("participantes", "array_contains", uid)).order_by(
-            "__name__")
+            "atualizadoEm", direction=firestore.Query.DESCENDING)
         if cursor:
             doc = colecao.document(validar_id(cursor)).get()
             if not doc.exists or uid not in (doc.to_dict() or {}).get("participantes", []):
