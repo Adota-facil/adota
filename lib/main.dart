@@ -13,6 +13,7 @@ import 'package:adota_facil/services/firebase_analytics_service.dart';
 import 'package:adota_facil/services/analytics_service.dart';
 import 'package:adota_facil/services/estrategia_armazenamento_foto.dart';
 import 'package:adota_facil/view/widgets/base_page_widget.dart';
+import 'package:adota_facil/view/widgets/notificacao_push_listener.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -39,17 +40,18 @@ void main() async {
   } else {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
-  runApp(const MyApp());
+  runApp(const MyApp(ativarAberturaPush: true));
 }
 
 class MyApp extends StatelessWidget {
   final AnimalRepository? animais;
+  final bool ativarAberturaPush;
   final AuthRepository? autenticacao;
   final UsuarioRepository? usuarios;
   final AnalyticsService? analytics;
   final EstrategiaArmazenamentoFoto? armazenamento;
 
-  const MyApp({super.key, this.animais, this.autenticacao, this.usuarios, this.analytics, this.armazenamento});
+  const MyApp({super.key, this.animais, this.autenticacao, this.usuarios, this.analytics, this.armazenamento, this.ativarAberturaPush = false});
 
   @override
   Widget build(BuildContext context) {
@@ -74,10 +76,12 @@ class MyApp extends StatelessWidget {
           ),
         ),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         title: 'Adota Fácil',
         debugShowCheckedModeBanner: false,
-        home: BasePageView(),
+        home: ativarAberturaPush
+            ? NotificacaoPushListener(repositorio: animais, child: const BasePageView())
+            : const BasePageView(),
       ),
     );
   }

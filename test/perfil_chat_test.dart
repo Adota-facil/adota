@@ -57,9 +57,11 @@ void main() {
       eDonoDoPet: false, onAvaliarTapped: () {}, onContatoPressed: () => contato++,
       onPerfilPressed: () => perfil++,
     )))));
+    await tester.tap(find.byType(CircleAvatar));
+    await tester.tap(find.text('Tutor'));
     await tester.tap(find.text('Ver perfil e animais'));
     await tester.tap(find.text('Entrar em contato'));
-    expect(perfil, 1);
+    expect(perfil, 3);
     expect(contato, 1);
   });
 

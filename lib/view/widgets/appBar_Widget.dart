@@ -1,6 +1,7 @@
 import 'package:adota_facil/controllers/notificacao_controller.dart';
 import 'package:adota_facil/view/widgets/avatar_icon.dart';
 import 'package:adota_facil/view/widgets/notificacoes_sheet.dart';
+import 'package:adota_facil/view/pages/pet_notificacao_view.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -83,8 +84,9 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
                       Icons.notifications_none,
                       color: Color(0xFFEF9737),
                     ),
-                    onPressed: () {
-                      showModalBottomSheet(
+                    onPressed: () async {
+                      notificacao.marcarComoLidas();
+                      final id = await showModalBottomSheet<String>(
                         context: context,
                         isScrollControlled: true,
                         shape: const RoundedRectangleBorder(
@@ -94,7 +96,8 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
                         ),
                         builder: (_) => const NotificacoesSheet(),
                       );
-                      notificacao.marcarComoLidas();
+                      if (!context.mounted || id == null) return;
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PetNotificacaoView(animalId: id)));
                     },
                   ),
                   if (count > 0)

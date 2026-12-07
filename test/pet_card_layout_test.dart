@@ -48,6 +48,7 @@ void main() {
     ));
     await tester.pumpWidget(tela(true));
     await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).decoration?.fillColor, Colors.white);
     final visivel = tester.getRect(find.byType(GridView));
     await tester.pumpWidget(tela(false));
     await tester.pumpAndSettle();

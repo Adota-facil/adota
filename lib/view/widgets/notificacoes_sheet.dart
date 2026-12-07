@@ -67,6 +67,8 @@ class NotificacoesSheet extends StatelessWidget {
                         final pet = itens[index];
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
+                          onTap: pet.id.isEmpty ? null : () => Navigator.of(context).pop(pet.id),
+                          trailing: const Icon(Icons.chevron_right),
                           leading: ClipOval(
                             child: SizedBox(
                               width: 48,
