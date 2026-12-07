@@ -458,7 +458,7 @@ class _ConfigViewState extends State<ConfigView> {
               ),
             Center(
               child: Text(
-                'Adota Fácil v1.0.0',
+                'Adota Fácil v1.0.3',
                 style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
               ),
             ),
