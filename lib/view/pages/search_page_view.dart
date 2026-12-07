@@ -6,13 +6,15 @@ import 'package:flutter/material.dart';
 
 class SearchPageView extends StatefulWidget {
   final String? categoriaInicial;
-  const SearchPageView({super.key, this.categoriaInicial});
+  final bool mostrarNavegacao;
+  final PesquisaAnimalRepository? repositorio;
+  const SearchPageView({super.key, this.categoriaInicial, this.mostrarNavegacao = true, this.repositorio});
   @override
   State<SearchPageView> createState() => _SearchPageViewState();
 }
 
 class _SearchPageViewState extends State<SearchPageView> {
-  final _controller = PesquisaAnimalController(PesquisaAnimalRepository());
+  late final _controller = PesquisaAnimalController(widget.repositorio ?? PesquisaAnimalRepository());
   final _termo = TextEditingController();
   final _raca = TextEditingController();
   final _idade = TextEditingController();
@@ -74,7 +76,7 @@ class _SearchPageViewState extends State<SearchPageView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(body:AnimatedBuilder(animation:_controller,builder:(context,_)=>Padding(
-    padding:const EdgeInsets.symmetric(horizontal:20,vertical:10),
+    padding: EdgeInsets.fromLTRB(20, 10, 20, widget.mostrarNavegacao ? 92 : 0),
     child:Column(children:[
       TextField(controller:_termo,textInputAction:TextInputAction.search,onSubmitted:(_)=>_pesquisar(),decoration:InputDecoration(
         hintText:'Pesquisar animais...',
@@ -100,7 +102,6 @@ class _SearchPageViewState extends State<SearchPageView> {
       )),
       if (_controller.temMais && !_controller.carregando)
         OutlinedButton(onPressed:_controller.carregarMais,child:Text(_controller.erro != null ? 'Tentar novamente' : 'Pesquisar mais anúncios')),
-      const SizedBox(height:140),
     ]),
   )));
 }
