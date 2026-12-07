@@ -19,18 +19,20 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
     String? categoria,
     String? anunciante,
     Object? cursor,
+    bool meus = false,
   }) async {
     final resposta = await api.solicitar(
-      '/animais',
-      autenticado: false,
+      meus ? '/meus-animais' : '/animais',
+      autenticado: meus,
       filtros: {
         'categoria': ?categoria,
-        'anunciante': ?anunciante,
+        if (!meus && anunciante != null) 'anunciante': anunciante,
         if (cursor is String) 'cursor': cursor,
       },
     );
     final itens = (resposta['itens'] as List<dynamic>)
         .map((item) => PetModel.fromJson(item as Map<String, dynamic>))
+        .where((pet) => meus ? pet.anuncianteId == anunciante : !pet.adotado)
         .toList();
     final proximo = resposta['proximo'];
     return PaginaAnimais(itens, proximo, proximo != null);
@@ -40,12 +42,12 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
   Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor}) =>
       _buscar(categoria: categoria, cursor: cursor);
 
-  Future<List<PetModel>> _buscarTodos({String? categoria, String? anunciante}) async {
+  Future<List<PetModel>> _buscarTodos({String? categoria, String? anunciante, bool meus = false}) async {
     final animais = <PetModel>[];
     Object? cursor;
     final cursores = <Object>{};
     do {
-      final pagina = await _buscar(categoria: categoria, anunciante: anunciante, cursor: cursor);
+      final pagina = await _buscar(categoria: categoria, anunciante: anunciante, cursor: cursor, meus: meus);
       animais.addAll(pagina.animais);
       cursor = pagina.cursor;
       if (cursor != null && !cursores.add(cursor)) {
@@ -64,7 +66,7 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
 
   @override
   Future<List<PetModel>> buscarPorAnunciante(String anuncianteId) async {
-    final pets = await _buscarTodos(anunciante: anuncianteId);
+    final pets = await _buscarTodos(anunciante: anuncianteId, meus: true);
     pets.sort((a, b) => (b.criadoEm?.millisecondsSinceEpoch ?? -1)
         .compareTo(a.criadoEm?.millisecondsSinceEpoch ?? -1));
     return pets;

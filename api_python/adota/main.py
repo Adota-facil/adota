@@ -132,6 +132,12 @@ def listar_animais(categoria: Annotated[str | None, Query(max_length=120)] = Non
     return repo.listar_animais(categoria, cursor, anunciante)
 
 
+@app.get("/meus-animais")
+def meus_animais(cursor: Annotated[Identificador | None, Query()] = None,
+                 pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return repo.listar_animais(None, cursor, pessoa["uid"], incluir_adotados=True)
+
+
 @app.get("/animais/{id_animal}")
 def detalhar(id_animal: IdRota, repo=Depends(repositorio)):
     return repo.animal(id_animal)

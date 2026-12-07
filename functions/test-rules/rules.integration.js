@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {before,after,beforeEach,test} = require('node:test');
 const {readFileSync} = require('node:fs');
 const {initializeTestEnvironment,assertFails,assertSucceeds} = require('@firebase/rules-unit-testing');
-const {doc,setDoc,updateDoc,deleteDoc,deleteField,writeBatch,serverTimestamp,getDoc,Timestamp} = require('firebase/firestore');
+const {doc,setDoc,updateDoc,deleteDoc,deleteField,writeBatch,serverTimestamp,getDoc,getDocs,collection,query,where,Timestamp} = require('firebase/firestore');
 const {ref,uploadBytes} = require('firebase/storage');
 let env;
 const animal = {anuncianteId:'dono',nome:'Boby',especie:'Cachorro',adotado:false,criadoEm:Timestamp.fromMillis(1000)};
@@ -127,4 +127,22 @@ test('perfil aceita apenas o e-mail que o Firebase Auth confirmou', async () => 
   await assertFails(updateDoc(perfil, {email: 'terceiro@example.test'}));
   await assertSucceeds(updateDoc(perfil, {email}));
   assert.equal((await getDoc(perfil)).data().email, email);
+});
+
+
+test('animal adotado fica privado ao tutor e administrador',async()=>{
+  const dono=env.authenticatedContext('dono').firestore();
+  const outro=env.authenticatedContext('outro').firestore();
+  const publico=env.unauthenticatedContext().firestore();
+  const adm=env.authenticatedContext('admin',{admin:true}).firestore();
+  await assertSucceeds(getDoc(doc(publico,'animais','pet')));
+  await assertSucceeds(updateDoc(doc(dono,'animais','pet'),{adotado:true,adotadoEm:serverTimestamp()}));
+  await assertFails(getDoc(doc(publico,'animais','pet')));
+  await assertFails(getDoc(doc(outro,'animais','pet')));
+  await assertFails(getDocs(collection(publico,'animais')));
+  assert.equal((await assertSucceeds(getDocs(query(collection(publico,'animais'),where('adotado','==',false))))).size,0);
+  assert.equal((await assertSucceeds(getDocs(query(collection(dono,'animais'),where('anuncianteId','==','dono'))))).size,1);
+  await assertSucceeds(getDoc(doc(adm,'animais','pet')));
+  await assertSucceeds(updateDoc(doc(dono,'animais','pet'),{adotado:false,adotadoEm:deleteField(),atualizadoEm:serverTimestamp()}));
+  assert.equal((await assertSucceeds(getDocs(query(collection(publico,'animais'),where('adotado','==',false))))).size,1);
 });

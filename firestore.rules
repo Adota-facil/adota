@@ -89,7 +89,7 @@ service cloud.firestore {
     }
 
     match /animais/{animalId} {
-      allow read: if true;
+      allow read: if resource.data.adotado == false || proprio(resource.data.anuncianteId) || admin();
       allow create: if anunciante()
           && request.resource.data.keys().hasOnly(camposAnuncio())
           && dadosPublicosValidos(request.resource.data, request.resource.data.keys())

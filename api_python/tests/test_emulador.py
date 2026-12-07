@@ -59,7 +59,20 @@ def test_fluxo_api_fotos_adocao_moderacao_e_exclusao(tmp_path, monkeypatch):
         assert cliente.patch(f"/animais/{animal}/adocao", headers=outro, json={"adotado": True}).status_code == 403
         assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": True}).status_code == 200
         assert cliente.get(f"/animais/{animal}/contato", headers=outro).status_code == 404
+        assert cliente.get(f"/animais/{animal}").status_code == 404
+        for filtro in ({}, {"categoria": "Gato"}, {"anunciante": tutor}):
+            resposta_publica = cliente.get("/animais", params=filtro)
+            assert resposta_publica.status_code == 200, resposta_publica.text
+            assert animal not in [p["id"] for p in resposta_publica.json()["itens"]]
+        meus = cliente.get("/meus-animais", headers=cabecalho)
+        assert meus.status_code == 200, meus.text
+        assert any(p["id"] == animal and p["adotado"] is True for p in meus.json()["itens"])
+        assert animal not in [p["id"] for p in cliente.get("/meus-animais", headers=outro).json()["itens"]]
+        assert cliente.get("/meus-animais").status_code == 401
+        registros = cliente.get("/admin/animais", headers=admin).json()["itens"]
+        assert any(p["id"] == animal and p["adotado"] is True for p in registros)
         assert cliente.patch(f"/animais/{animal}/adocao", headers=cabecalho, json={"adotado": False}).status_code == 200
+        assert cliente.get(f"/animais/{animal}").status_code == 200
         resposta = cliente.get("/dashboard/resumo", headers=admin)
         assert resposta.status_code == 200, resposta.text
         registro = projeto.db.collection("animais").document(animal).get().get("historicoAdocaoApiId")
