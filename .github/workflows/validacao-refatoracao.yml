@@ -1,7 +1,7 @@
 name: Validacao Adota Facil
 on:
   push:
-    branches: ['feature/refatoracao-dashboard', 'feature/acabamento-homologacao', 'feature/dashboard-compacto', 'main']
+    branches: ['feature/refatoracao-dashboard', 'feature/acabamento-homologacao', 'feature/dashboard-compacto', 'fix/fotos-catalogo', 'main']
   workflow_dispatch:
 permissions:
   contents: read

@@ -8,6 +8,7 @@ import 'package:adota_facil/view/pages/search_page_view.dart';
 import 'package:adota_facil/view/widgets/appBar_Widget.dart';
 import 'package:adota_facil/view/widgets/custom_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class BasePageView extends StatefulWidget {
   const BasePageView({super.key});
@@ -96,12 +97,21 @@ class _BasePageViewState extends State<BasePageView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
       backgroundColor: Colors.white,
       appBar: AppbarWidget(
         leadingName: _titulosAppBar[_currentIndex],
       ),
-      body: NotificationListener<ScrollNotification>(
+      body: SafeArea(
+        top: false,
+        child: NotificationListener<ScrollNotification>(
         onNotification: _aoRolar,
         child: Stack(
           children: [
@@ -125,6 +135,7 @@ class _BasePageViewState extends State<BasePageView> {
                     '$_categoriaPesquisaInicial-$_versaoPaginaPets',
                   ),
                   categoriaInicial: _categoriaPesquisaInicial,
+                  mostrarNavegacao: _mostrarNav,
                 ),
                 CadastroPetView(
                   key: ValueKey(_versaoPaginaAnunciarPet),
@@ -155,6 +166,8 @@ class _BasePageViewState extends State<BasePageView> {
             ),
           ],
         ),
+      ),
+      ),
       ),
     );
   }

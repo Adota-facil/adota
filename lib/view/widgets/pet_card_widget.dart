@@ -7,11 +7,21 @@ import 'package:flutter/material.dart';
 class PetCardWidget extends StatelessWidget {
   final PetModel pet;
   final bool permitirDetalhes;
+  final VoidCallback? onAbrirDetalhes;
 
-  const PetCardWidget({super.key, required this.pet, this.permitirDetalhes = true});
+  const PetCardWidget({super.key, required this.pet, this.permitirDetalhes = true, this.onAbrirDetalhes});
 
   @override
   Widget build(BuildContext context) {
+    void abrir() {
+      if (!permitirDetalhes) return;
+      if (onAbrirDetalhes != null) {
+        onAbrirDetalhes!();
+        return;
+      }
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => PerfilPetView(pet: pet)));
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -25,7 +35,13 @@ class PetCardWidget extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: permitirDetalhes ? abrir : null,
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
@@ -37,7 +53,7 @@ class PetCardWidget extends StatelessWidget {
                   PetImageWidget(
                     cachePublica: true,
                     fotoBase64: pet.fotoBase64,
-                    fotoUrl: pet.fotoUrl,
+                    fotoUrl: pet.fotoUrl.trim().isNotEmpty ? pet.fotoUrl : (pet.fotos.isNotEmpty ? pet.fotos.first : ''),
                     fit: BoxFit.cover,
                   ),
                   Positioned(
@@ -103,14 +119,7 @@ class PetCardWidget extends StatelessWidget {
                   width: double.infinity,
                   height: 28,
                   child: ElevatedButton(
-                    onPressed: !permitirDetalhes ? null : () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PerfilPetView(pet: pet),
-                        ),
-                      );
-                    },
+                    onPressed: permitirDetalhes ? abrir : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
                       shape: RoundedRectangleBorder(
@@ -135,6 +144,8 @@ class PetCardWidget extends StatelessWidget {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }
