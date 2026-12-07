@@ -22,6 +22,8 @@ class _BasePageViewState extends State<BasePageView> {
 
   int _currentIndex = 0;
   int _versaoPaginaPets = 0;
+  DateTime? _ultimaAtualizacaoInicio;
+  bool _mudancaNavAgendada = false;
   int _versaoPaginaAnunciarPet = 0;
   String? _categoriaPesquisaInicial;
   final PageController _pageController = PageController();
@@ -37,7 +39,6 @@ class _BasePageViewState extends State<BasePageView> {
   ];
 
   void _onPageChanged(int index) {
-    final saiuDaPaginaDePets = _currentIndex == 1 && index != 1;
     final saiuDaPaginaDeAnunciarPet = _currentIndex == 2 && index != 2;
 
     setState(() {
@@ -45,27 +46,42 @@ class _BasePageViewState extends State<BasePageView> {
       _mostrarNav = true;
       _deltaAcumulado = 0;
 
-      if (saiuDaPaginaDePets) {
-        _categoriaPesquisaInicial = null;
-        _versaoPaginaPets++;
-      }
-
       if (saiuDaPaginaDeAnunciarPet) {
         _versaoPaginaAnunciarPet++;
       }
     });
     if (index == 0) {
       final home = context.read<HomeController>();
-      if (!home.carregando) home.carregarAnimais();
+      final agora = DateTime.now();
+      if (!home.carregando && (home.animais.isEmpty || _ultimaAtualizacaoInicio == null ||
+          agora.difference(_ultimaAtualizacaoInicio!) >= const Duration(minutes: 2))) {
+        _ultimaAtualizacaoInicio = agora;
+        home.carregarAnimais();
+      }
     }
   }
 
   void _onBottomNavTap(int index) {
+    if (!_pageController.hasClients || index == _currentIndex) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if ((index - _currentIndex).abs() > 1) {
+      _pageController.jumpToPage(index);
+      return;
+    }
     _pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
     );
+  }
+
+  void _alternarNav(bool mostrar) {
+    if (_mudancaNavAgendada) return;
+    _mudancaNavAgendada = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _mudancaNavAgendada = false;
+      if (mounted && _mostrarNav != mostrar) setState(() => _mostrarNav = mostrar);
+    });
   }
 
   bool _aoRolar(ScrollNotification notification) {
@@ -76,10 +92,10 @@ class _BasePageViewState extends State<BasePageView> {
       _deltaAcumulado += delta;
 
       if (_deltaAcumulado > _limiarParaAlternar && _mostrarNav) {
-        setState(() => _mostrarNav = false);
+        _alternarNav(false);
         _deltaAcumulado = 0;
       } else if (_deltaAcumulado < -_limiarParaAlternar && !_mostrarNav) {
-        setState(() => _mostrarNav = true);
+        _alternarNav(true);
         _deltaAcumulado = 0;
       }
     } else if (notification is ScrollEndNotification) {
@@ -121,27 +137,27 @@ class _BasePageViewState extends State<BasePageView> {
               children: [
                 HomePageView(
                   onAdoteAgora: () {
-                    setState(() => _categoriaPesquisaInicial = null);
+                    setState(() { _categoriaPesquisaInicial = null; _versaoPaginaPets++; });
                     _onBottomNavTap(1);
                   },
                   onAnunciarPet: () => _onBottomNavTap(2),
                   onCategoriaSelecionada: (categoria) {
-                    setState(() => _categoriaPesquisaInicial = categoria);
+                    setState(() { _categoriaPesquisaInicial = categoria; _versaoPaginaPets++; });
                     _onBottomNavTap(1);
                   },
                 ),
-                SearchPageView(
-                  key: ValueKey(
-                    '$_categoriaPesquisaInicial-$_versaoPaginaPets',
+                _PaginaPreservada(
+                  child: SearchPageView(
+                    key: ValueKey(_versaoPaginaPets),
+                    categoriaInicial: _categoriaPesquisaInicial,
+                    mostrarNavegacao: _mostrarNav,
                   ),
-                  categoriaInicial: _categoriaPesquisaInicial,
-                  mostrarNavegacao: _mostrarNav,
                 ),
                 CadastroPetView(
                   key: ValueKey(_versaoPaginaAnunciarPet),
                 ),
-                const PerfilUsuarioView(),
-                const ConfigView(),
+                const _PaginaPreservada(child: PerfilUsuarioView()),
+                const _PaginaPreservada(child: ConfigView()),
               ],
             ),
             Positioned(
@@ -170,5 +186,24 @@ class _BasePageViewState extends State<BasePageView> {
       ),
       ),
     );
+  }
+}
+
+class _PaginaPreservada extends StatefulWidget {
+  final Widget child;
+  const _PaginaPreservada({required this.child});
+
+  @override
+  State<_PaginaPreservada> createState() => _PaginaPreservadaState();
+}
+
+class _PaginaPreservadaState extends State<_PaginaPreservada> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

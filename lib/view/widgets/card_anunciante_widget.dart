@@ -8,7 +8,8 @@ class CardAnuncianteWidget extends StatelessWidget {
   final double mediaAvaliacao;
   final bool eDonoDoPet;
   final VoidCallback onAvaliarTapped;
-  final VoidCallback onContatoPressed;
+  final VoidCallback? onContatoPressed;
+  final bool abrindoContato;
   final VoidCallback? onPerfilPressed;
 
   const CardAnuncianteWidget({
@@ -22,11 +23,17 @@ class CardAnuncianteWidget extends StatelessWidget {
     required this.onAvaliarTapped,
     required this.onContatoPressed,
     this.onPerfilPressed,
+    this.abrindoContato = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPerfilPressed,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -227,7 +234,7 @@ class CardAnuncianteWidget extends StatelessWidget {
                   style: TextStyle(color: Colors.black54, fontSize: 13),
                 ),
                 ElevatedButton.icon(
-                  onPressed: onContatoPressed,
+                  onPressed: abrindoContato ? null : onContatoPressed,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1976D2),
                     elevation: 0,
@@ -239,7 +246,7 @@ class CardAnuncianteWidget extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  icon: const Icon(Icons.chat, color: Colors.white, size: 16),
+                  icon: abrindoContato ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chat, color: Colors.white, size: 16),
                   label: const Text(
                     'Entrar em contato',
                     style: TextStyle(
@@ -253,6 +260,8 @@ class CardAnuncianteWidget extends StatelessWidget {
             ),
           ],
         ],
+      ),
+        ),
       ),
     );
   }
