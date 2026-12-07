@@ -10,7 +10,7 @@ CAMPOS_PUBLICOS = (
 )
 CAMPOS_ADMIN = {
     "usuarios": ("nome", "tipo", "cidade", "estado", "bloqueado"),
-    "animais": ("nome", "especie", "adotado", "localizacao"),
+    "animais": ("nome", "especie", "adotado", "adotadoEm", "localizacao"),
     "denuncias": ("animalId", "motivo", "status", "criadoEm"),
     "auditoria": ("acao", "alvoId", "motivo", "adminId", "criadoEm", "status"),
 }
@@ -39,9 +39,11 @@ class Repositorio:
     def perfil(self, uid):
         return self.db.collection("usuarios").document(validar_id(uid)).get().to_dict() or {}
 
-    def listar_animais(self, categoria, cursor, anunciante):
+    def listar_animais(self, categoria, cursor, anunciante, incluir_adotados=False):
         colecao = self.db.collection("animais")
         consulta = colecao
+        if not incluir_adotados:
+            consulta = consulta.where(filter=FieldFilter("adotado", "==", False))
         if anunciante:
             consulta = consulta.where(filter=FieldFilter("anuncianteId", "==", anunciante)).order_by("__name__")
         else:
@@ -62,9 +64,9 @@ class Repositorio:
             "proximo": docs[24].id if len(docs) > 25 else None,
         }
 
-    def animal(self, id_animal):
+    def animal(self, id_animal, incluir_adotados=False):
         doc = self.db.collection("animais").document(validar_id(id_animal)).get()
-        if not doc.exists:
+        if not doc.exists or (not incluir_adotados and doc.to_dict().get("adotado") is True):
             raise ErroAdota(404, "Animal não encontrado.")
         return dados_publicos(doc)
 

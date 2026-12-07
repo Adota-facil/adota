@@ -38,7 +38,7 @@ class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository
 
   @override
   Future<PaginaAnimais> buscarPagina({String? categoria, Object? cursor}) async {
-    Query<Map<String, dynamic>> consulta = _firestore.collection(_colecao);
+    Query<Map<String, dynamic>> consulta = _firestore.collection(_colecao).where('adotado', isEqualTo: false);
     if (categoria != null) consulta = consulta.where('especie', isEqualTo: categoria);
     consulta = consulta.orderBy('criadoEm', descending: true);
     if (cursor is DocumentSnapshot<Map<String,dynamic>>) consulta = consulta.startAfterDocument(cursor);
@@ -52,6 +52,7 @@ class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository
   Future<List<PetModel>> buscarAnimais() async {
     final snapshot = await _firestore
         .collection(_colecao)
+        .where('adotado', isEqualTo: false)
         .orderBy('criadoEm', descending: true)
         .get();
 
@@ -65,6 +66,7 @@ class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository
     final snapshot = await _firestore
         .collection(_colecao)
         .where('especie', isEqualTo: categoria)
+        .where('adotado', isEqualTo: false)
         .orderBy('criadoEm', descending: true)
         .get();
 

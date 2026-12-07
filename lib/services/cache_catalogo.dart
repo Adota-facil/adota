@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
 class CacheCatalogo {
+  static final alteracaoCatalogo = ValueNotifier<int>(0);
+  static void notificarAlteracao() => alteracaoCatalogo.value++;
   static const categorias = ['Todos', 'Cachorro', 'Gato', 'Outros'];
   static const validade = Duration(hours: 24);
   static const _maxCaracteres = 256000;
@@ -53,7 +56,7 @@ class CacheCatalogo {
       }
       final itens = dados['itens'] as List<dynamic>;
       if (itens.length > 25) return null;
-      return itens.map((item) => PetModel.fromJson(item as Map<String, dynamic>)).toList();
+      return itens.map((item) => PetModel.fromJson(item as Map<String, dynamic>)).where((p) => !p.adotado).toList();
     } catch (_) {
       return null;
     }
@@ -63,7 +66,7 @@ class CacheCatalogo {
     if (!categorias.contains(categoria)) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final itens = animais.take(25).map((pet) => pet.copyWith(
+      final itens = animais.where((p) => !p.adotado).take(25).map((pet) => pet.copyWith(
         usuarioNome: '',
         fotoUrl: pet.fotoBase64.isEmpty && pet.fotosBase64.isEmpty &&
             urlPublicaCloudinary(pet.fotoUrl) ? pet.fotoUrl : '',

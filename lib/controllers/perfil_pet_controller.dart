@@ -7,6 +7,20 @@ class PerfilPetController extends ChangeNotifier {
   String nomeAnunciante = '';
   String? fotoAnunciante;
   bool carregandoAnunciante = true;
+  bool abrindoContato = false;
+  bool _encerrado = false;
+
+  void definirAbrindoContato(bool valor) {
+    if (_encerrado) return;
+    abrindoContato = valor;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _encerrado = true;
+    super.dispose();
+  }
 
   int quantidadeAvaliacoes = 0;
   double mediaAvaliacao = 0.0;
@@ -49,7 +63,7 @@ class PerfilPetController extends ChangeNotifier {
 
     if (pet.anuncianteId.isNotEmpty) await _recalcularMediaAvaliacoes(pet.anuncianteId);
     carregandoAnunciante = false;
-    notifyListeners();
+    if (!_encerrado) notifyListeners();
   }
 
   Future<void> _recalcularMediaAvaliacoes(String anuncianteId) async {
@@ -97,7 +111,7 @@ class PerfilPetController extends ChangeNotifier {
 
       await _recalcularMediaAvaliacoes(anuncianteId);
 
-      notifyListeners();
+      if (!_encerrado) notifyListeners();
 
       return true;
     } catch (e) {

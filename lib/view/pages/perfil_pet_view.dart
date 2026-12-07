@@ -9,8 +9,11 @@ import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:adota_facil/view/widgets/denuncia_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:adota_facil/services/adota_api_service.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:adota_facil/view/pages/login_view.dart';
+import 'package:adota_facil/view/pages/conversas_view.dart';
+import 'package:adota_facil/view/pages/perfil_anunciante_view.dart';
 import 'package:provider/provider.dart';
+import 'package:adota_facil/view/pages/galeria_pet_view.dart';
 
 class PerfilPetView extends StatelessWidget {
   final PetModel pet;
@@ -176,14 +179,17 @@ class PerfilPetView extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
+                  InkWell(
+                    onTap: fotosDoPet(pet).isEmpty ? null : () => abrirGaleriaPet(context, pet),
+                    child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: PetImageWidget(
                       cachePublica: true,
                       fotoBase64: pet.fotoBase64,
-                      fotoUrl: pet.fotoUrl,
+                      fotoUrl: pet.fotoUrl.isNotEmpty ? pet.fotoUrl : (pet.fotos.isNotEmpty ? pet.fotos.first : ''),
                       width: 150,
                       height: 150,
+                    ),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -254,7 +260,7 @@ class PerfilPetView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              _buildGaleriaFotos(pet),
+              _buildGaleriaFotos(context, pet),
               const Text(
                 'Descrição',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
@@ -286,15 +292,31 @@ class PerfilPetView extends StatelessWidget {
                     eDonoDoPet: eDonoDoPet,
                     onAvaliarTapped: () =>
                         _mostrarDialogAvaliacao(context, controller),
-                    onContatoPressed: () async {
+                    abrindoContato: controller.abrindoContato,
+                    onPerfilPressed: pet.anuncianteId.isEmpty || controller.carregandoAnunciante ? null : () {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => PerfilAnuncianteView(
+                        pet: pet, nome: controller.nomeAnunciante,
+                        quantidadeAvaliacoes: controller.quantidadeAvaliacoes,
+                        mediaAvaliacao: controller.mediaAvaliacao,
+                      )));
+                    },
+                    onContatoPressed: pet.adotado || controller.abrindoContato ? null : () async {
+                      controller.definirAbrindoContato(true);
                       try {
-                        final dados = await AdotaApiService().solicitar('/animais/${Uri.encodeComponent(pet.id)}/contato');
-                        final telefone = dados['telefone'] as String;
-                        if (!RegExp(r'^55[1-9]\d{9,10}$').hasMatch(telefone)) throw StateError('Contato inválido.');
-                        final uri = Uri.https('wa.me', '/$telefone', {'text': 'Olá! Vi o anúncio de ${pet.nome} no Adota Fácil e gostaria de saber mais sobre a adoção.'});
-                        if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw StateError('Não foi possível abrir o WhatsApp.');
+                      if (context.read<AuthController>().usuarioId == null) {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginView()));
+                      }
+                      if (!context.mounted || context.read<AuthController>().usuarioId == null) return;
+                        final dados = await const AdotaApiService().solicitar('/conversas', corpo: {'petId': pet.id});
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatAdocaoView(
+                          conversaId: dados['id'] as String, nome: controller.nomeAnunciante, petNome: pet.nome,
+                        )));
                       } catch (e) {
-                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is StateError ? e.message.toString() : 'Contato indisponível.')));
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(e is StateError ? e.message.toString() : 'Conversa indisponível.')));
+                      } finally {
+                        controller.definirAbrindoContato(false);
                       }
                     },
                   );
@@ -318,33 +340,29 @@ class PerfilPetView extends StatelessWidget {
     );
   }
 
-  Widget _buildGaleriaFotos(PetModel pet) {
-    final galeria = pet.fotosBase64.isNotEmpty ? pet.fotosBase64 : pet.fotos;
-    final usaBase64 = pet.fotosBase64.isNotEmpty;
-
+  Widget _buildGaleriaFotos(BuildContext context, PetModel pet) {
+    final galeria = fotosDoPet(pet);
     if (galeria.isEmpty) return const SizedBox.shrink();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const Text('Toque em uma foto para ampliar'),
+        const SizedBox(height: 8),
         SizedBox(
           height: 80,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: galeria.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              return ClipRRect(
+            itemBuilder: (context, index) => InkWell(
+              onTap: () => abrirGaleriaPet(context, pet, inicial: index),
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: PetImageWidget(
-                  cachePublica: true,
-                  fotoBase64: usaBase64 ? galeria[index] : '',
-                  fotoUrl: usaBase64 ? '' : galeria[index],
-                  width: 80,
-                  height: 80,
-                ),
-              );
-            },
+                child: PetImageWidget(cachePublica: true,
+                  fotoBase64: galeria[index].base64, fotoUrl: galeria[index].url,
+                  width: 80, height: 80),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 24),

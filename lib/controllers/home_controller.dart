@@ -67,6 +67,14 @@ class HomeController extends ChangeNotifier
   @override
   bool get salvando => _salvando;
 
+  Future<void> invalidarCatalogo() async {
+    if (_encerrado) return;
+    _animais = [];
+    _exibindoCache = false;
+    _aoAtualizarAnimais?.call(const []);
+    await carregarAnimais();
+  }
+
   @override
   Future<void> carregarAnimais() =>
       _buscarPrimeiraPagina(_categoriaSelecionada, _erroCarregarAnimais);
@@ -97,7 +105,7 @@ class HomeController extends ChangeNotifier
         final salvos = await cache!.ler(categoria);
         if (_encerrado || geracao != _geracao) return;
         if (salvos != null && salvos.isNotEmpty) {
-          _animais = salvos;
+          _animais = salvos.where((pet) => !pet.adotado).toList();
           _exibindoCache = true;
           notifyListeners();
         }
@@ -115,7 +123,7 @@ class HomeController extends ChangeNotifier
         pagina = PaginaAnimais(animais, null, false);
       }
       if (_encerrado || geracao != _geracao) return;
-      _animais = pagina.animais;
+      _animais = pagina.animais.where((pet) => !pet.adotado).toList();
       _cursor = pagina.cursor;
       _temMais = pagina.temMais;
       _exibindoCache = false;
@@ -145,7 +153,7 @@ class HomeController extends ChangeNotifier
       final pagina = await (repo as AnimalPaginadoRepository).buscarPagina(categoria: _categoriaSelecionada == categoriaTodos ? null : _categoriaSelecionada, cursor: _cursor);
       if (_encerrado || geracao != _geracao) return;
       final ids = _animais.map((a) => a.id).toSet();
-      _animais = [..._animais, ...pagina.animais.where((a) => !ids.contains(a.id))];
+      _animais = [..._animais, ...pagina.animais.where((a) => !a.adotado && !ids.contains(a.id))];
       _cursor = pagina.cursor;
       _temMais = pagina.temMais;
       _erro = null;

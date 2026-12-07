@@ -31,6 +31,12 @@ async function removerFotos(bucket, prefix, profundidade) {
 
 async function limparConta(uid) {
   const db = getFirestore();
+  await db.collection('usuarios').doc(uid).set({exclusaoPendente:true},{merge:true});
+  while (true) {
+    const conversas = await db.collection('conversasAdocao').where('participantes','array-contains',uid).limit(25).get();
+    if (conversas.empty) break;
+    for (const doc of conversas.docs) await db.recursiveDelete(doc.ref);
+  }
   const bucket = getStorage().bucket();
   await removerFotos(bucket,'usuarios/'+uid+'/',3);
   await removerFotos(bucket,'pets/'+uid+'/',4);

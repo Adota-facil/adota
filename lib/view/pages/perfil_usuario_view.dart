@@ -4,6 +4,7 @@ import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/view/pages/login_view.dart';
+import 'package:adota_facil/view/pages/conversas_view.dart';
 import 'package:adota_facil/view/pages/editar_perfil_view.dart';
 import 'package:adota_facil/view/pages/meus_anuncios_view.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
@@ -335,6 +336,12 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
                 label: const Text('Editar perfil'),
               ),
             ),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConversasView())),
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text('Minhas conversas'),
+            )),
             const SizedBox(height: 12),
             if (usuario.ehAnunciante) ...[
               SizedBox(

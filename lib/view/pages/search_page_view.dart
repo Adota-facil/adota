@@ -75,14 +75,16 @@ class _SearchPageViewState extends State<SearchPageView> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(body:AnimatedBuilder(animation:_controller,builder:(context,_)=>Padding(
+  Widget build(BuildContext context) => Scaffold(backgroundColor: Colors.white, body:AnimatedBuilder(animation:_controller,builder:(context,_)=>Padding(
     padding: EdgeInsets.fromLTRB(20, 10, 20, widget.mostrarNavegacao ? 92 : 0),
     child:Column(children:[
       TextField(controller:_termo,textInputAction:TextInputAction.search,onSubmitted:(_)=>_pesquisar(),decoration:InputDecoration(
         hintText:'Pesquisar animais...',
         prefixIcon:const Icon(Icons.search),
         suffixIcon:IconButton(icon:const Icon(Icons.search),onPressed:_pesquisar),
-        filled:true,fillColor:Colors.grey.shade100,border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),
+        filled:true,fillColor:Colors.white,
+        border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:const BorderSide(color: Color(0xFFD8DDE3))),
+        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:const BorderSide(color: Color(0xFFD8DDE3))),
       )),
       Wrap(spacing:8,children:[
         TextButton.icon(onPressed:_filtros,icon:const Icon(Icons.tune),label:const Text('Filtros')),
@@ -92,14 +94,16 @@ class _SearchPageViewState extends State<SearchPageView> {
       if (_controller.erro != null) Text(_controller.erro!,style:const TextStyle(color:Colors.red)),
       if (_controller.exibindoCache)
         const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Resultados provisórios da última consulta. Aguarde a confirmação da disponibilidade.')),
-      if (_controller.carregando) const LinearProgressIndicator(),
-      Expanded(child: _controller.animais.isEmpty ? Center(child:Text(
-        _controller.carregando ? 'Pesquisando...' : _controller.temMais ? 'Nenhum resultado neste lote. Continue a pesquisa.' : 'Nenhum animal disponível encontrado.',
-      )) : GridView.builder(
+      if (_controller.carregando && _controller.animais.isNotEmpty) const LinearProgressIndicator(),
+      Expanded(child: _controller.animais.isEmpty ? Center(child: _controller.carregando
+        ? const Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 12), Text('Pesquisando...')])
+        : Text(_controller.temMais ? 'Nenhum resultado neste lote. Continue a pesquisa.' : 'Nenhum animal disponível encontrado.'))
+        : RefreshIndicator(onRefresh: _pesquisar, child: GridView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding:const EdgeInsets.only(bottom:16),
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:0.68),
         itemCount:_controller.animais.length,itemBuilder:(context,i)=>PetCardWidget(pet:_controller.animais[i], permitirDetalhes: !_controller.exibindoCache),
-      )),
+      ))),
       if (_controller.temMais && !_controller.carregando)
         OutlinedButton(onPressed:_controller.carregarMais,child:Text(_controller.erro != null ? 'Tentar novamente' : 'Pesquisar mais anúncios')),
     ]),

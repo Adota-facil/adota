@@ -4,34 +4,129 @@
       "collectionGroup": "animais",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "especie", "order": "ASCENDING"},
-        {"fieldPath": "criadoEm", "order": "DESCENDING"}
+        {
+          "fieldPath": "especie",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "animais",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "anuncianteId", "order": "ASCENDING"},
-        {"fieldPath": "criadoEm", "order": "DESCENDING"}
+        {
+          "fieldPath": "anuncianteId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "solicitacoesAdocao",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "anuncianteId", "order": "ASCENDING"},
-        {"fieldPath": "criadoEm", "order": "DESCENDING"}
+        {
+          "fieldPath": "anuncianteId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "solicitacoesAdocao",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "adotanteId", "order": "ASCENDING"},
-        {"fieldPath": "criadoEm", "order": "DESCENDING"}
+        {
+          "fieldPath": "adotanteId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "conversasAdocao",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "participantes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "atualizadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "animais",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "adotado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "animais",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "especie",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "adotado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "animais",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "anuncianteId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "adotado",
+          "order": "ASCENDING"
+        }
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "mensagensAdocao",
+      "fieldPath": "cifra",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mensagensAdocao",
+      "fieldPath": "nonce",
+      "indexes": []
+    }
+  ]
 }

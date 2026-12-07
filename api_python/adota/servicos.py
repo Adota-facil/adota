@@ -136,6 +136,8 @@ def excluir_conta(repo, fotos, firebase, uid):
     db = repo.db
     perfil = db.collection("usuarios").document(uid)
     perfil.set({"exclusaoPendente": True}, merge=True)
+    from .chat import apagar_conversas_conta
+    apagar_conversas_conta(db, uid)
     fotos.limpar_conta(uid)
     campos = {"especie", "genero", "statusSaude", "adotado", "criadoEm", "adotadoEm"}
     for colecao in ("animais", "animaisArquivados"):
