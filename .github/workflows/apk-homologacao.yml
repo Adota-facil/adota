@@ -2,7 +2,7 @@ name: APK Android de homologacao
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/apk-homologacao.yml']
+    paths: ['.github/workflows/apk-homologacao.yml', 'pubspec.yaml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,7 +42,7 @@ jobs:
           sha256sum "$APK" > "$APK.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: adota-facil-apk-homologacao
+          name: adota-facil-apk-homologacao-1.0.1
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/app-debug.apk.sha256
