@@ -1,0 +1,19 @@
+name: Validacao painel administrativo web
+on:
+  push:
+    branches: [feature/painel-admin-web]
+  pull_request:
+    paths: ['admin_web/**', '.github/workflows/admin-web-validacao.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check admin_web/public/app.mjs && node --check admin_web/public/config.mjs && node --check admin_web/public/core.mjs
+      - run: node --test admin_web/tests/*.test.mjs
+      - run: node -e "const c=require('./admin_web/firebase.admin.json'); if(c.hosting.target!=='admin-web'||c.hosting.public!=='public') process.exit(1)"
