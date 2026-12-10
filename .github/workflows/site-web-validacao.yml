@@ -1,0 +1,35 @@
+name: Validacao site Next.js
+on:
+  push:
+    branches: [feature/painel-admin-web]
+    paths: ['web_site/**', '.github/workflows/site-web-validacao.yml']
+  pull_request:
+    paths: ['web_site/**', '.github/workflows/site-web-validacao.yml']
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web_site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Conferir rotas sem dados de producao
+        run: |
+          npm start -- --hostname 127.0.0.1 > /tmp/adota-web.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
+          for route in / /pets /pet/demo /sobre /download /entrar /cadastro /conta /favoritos /meus-animais /anunciar /mensagens /admin /privacidade /termos; do
+            curl -fsS "http://127.0.0.1:3000$route" >/dev/null
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/inexistente)" = 404
