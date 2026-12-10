@@ -47,6 +47,7 @@ class Motivo(BaseModel):
 class GrupoAdmin(str, Enum):
     usuarios = "usuarios"
     animais = "animais"
+    arquivados = "arquivados"
     denuncias = "denuncias"
     auditoria = "auditoria"
 

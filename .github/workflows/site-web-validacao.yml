@@ -2,14 +2,16 @@ name: Validacao site Next.js
 on:
   push:
     branches: [feature/painel-admin-web]
-    paths: ['web_site/**', '.github/workflows/site-web-validacao.yml']
+    paths: ['web_site/**', 'api_python/**', '.github/workflows/site-web-validacao.yml']
   pull_request:
-    paths: ['web_site/**', '.github/workflows/site-web-validacao.yml']
+    paths: ['web_site/**', 'api_python/**', '.github/workflows/site-web-validacao.yml']
 permissions:
   contents: read
 jobs:
   site:
     runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
     defaults:
       run:
         working-directory: web_site
@@ -17,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - run: npm install --ignore-scripts
       - run: npm test
       - run: npm run build
@@ -33,3 +35,13 @@ jobs:
             curl -fsS "http://127.0.0.1:3000$route" >/dev/null
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/inexistente)" = 404
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r api_python/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: api_python
