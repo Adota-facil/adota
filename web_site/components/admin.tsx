@@ -14,7 +14,7 @@ const cols:Record<string,[string,string][]>={
  denuncias:[["animalId","Animal"],["motivo","Motivo"],["status","Situação"],["criadoEm","Data"]],
  auditoria:[["acao","Ação"],["alvoId","Registro"],["motivo","Justificativa"],["adminId","Responsável (ID)"],["status","Situação"],["criadoEm","Data"]],
 };
-cols.arquivados=[...cols.animais,["arquivadoEm","Data de arquivamento"]];
+cols.arquivados=[["nome","Animal"],["especie","Espécie"],["localizacao","Localização"],["adotadoEm","Data da adoção"],["arquivadoEm","Data de arquivamento"]];
 cols.ongs=[["nome","Instituição"],["tipoAnunciante","Tipo de instituição"],["cidade","Cidade"],["estado","UF"],["bloqueado","Situação"]];
 cols.administradores=[["nome","Nome"],["cidade","Cidade"],["estado","UF"],["bloqueado","Situação"],["administrador","Administrador"]];
 const metrics=[["totalAnimais","Animais cadastrados"],["disponiveis","Disponíveis"],["adotados","Adotados"],["taxaAdocao","Taxa de adoção","%"],["usuarios","Usuários cadastrados"],["anunciantes","Anunciantes"],["ongs","ONGs"],["solicitacoes","Solicitações"],["solicitacoesPendentes","Solicitações pendentes"],["arquivados","Arquivados"],["aguardando90Dias","Aguardando há 90+ dias"],["tempoMedioDias","Tempo médio"," dias"],["adocoesSemData","Adoções sem data"],["vacinados","Vacinados"],["castrados","Castrados"],["machos","Machos"],["femeas","Fêmeas"],["caes","Cães"],["gatos","Gatos"],["outros","Outros"]] as const;

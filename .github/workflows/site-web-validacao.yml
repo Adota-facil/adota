@@ -20,9 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --ignore-scripts
-      - name: Registrar lockfile gerado para revisao
-        run: node -e "const s=JSON.stringify(require('./package-lock.json')); for(let i=0;i<s.length;i+=1800) console.log('ADOTA_LOCK_PART '+s.slice(i,i+1800))"
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
       - run: npm run typecheck
