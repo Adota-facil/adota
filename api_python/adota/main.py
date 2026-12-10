@@ -278,7 +278,6 @@ def remover_conta(pessoa=Depends(token), repo=Depends(repositorio), fotos=Depend
     return {"status": "ok"}
 
 
-# Documentação OpenAPI da API Python (não modifica autorização nem rotas).
 from .documentacao import configurar_documentacao
 
 configurar_documentacao(app)

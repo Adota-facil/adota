@@ -9,8 +9,9 @@ CAMPOS_PUBLICOS = (
     "usuarioNome", "fotos", "fotoBase64", "fotosBase64",
 )
 CAMPOS_ADMIN = {
-    "usuarios": ("nome", "tipo", "cidade", "estado", "bloqueado"),
+    "usuarios": ("nome", "tipo", "tipoAnunciante", "cidade", "estado", "bloqueado"),
     "animais": ("nome", "especie", "adotado", "adotadoEm", "localizacao"),
+    "arquivados": ("nome", "especie", "adotado", "adotadoEm", "arquivadoEm", "localizacao"),
     "denuncias": ("animalId", "motivo", "status", "criadoEm"),
     "auditoria": ("acao", "alvoId", "motivo", "adminId", "criadoEm", "status"),
 }
@@ -144,7 +145,7 @@ class Repositorio:
         return ativos + arquivos, usuarios, solicitacoes, historico
 
     def listar_admin(self, grupo, cursor):
-        colecao = self.db.collection("auditoriaAdmin" if grupo == "auditoria" else grupo)
+        colecao = self.db.collection({"auditoria": "auditoriaAdmin", "arquivados": "animaisArquivados"}.get(grupo, grupo))
         consulta = colecao.select(CAMPOS_ADMIN[grupo]).order_by("__name__")
         if cursor:
             consulta = consulta.start_after({"__name__": colecao.document(validar_id(cursor))})

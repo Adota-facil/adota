@@ -1,7 +1,8 @@
 name: Documentacao OpenAPI
 on:
   push:
-    branches: [feature/swagger-documentacao]
+    branches: [feature/swagger-documentacao, main]
+    paths: ['api_python/**', '.github/workflows/swagger-validacao.yml']
   pull_request:
     paths: ['api_python/adota/**', 'api_python/tests/test_documentacao.py', '.github/workflows/swagger-validacao.yml']
 permissions:

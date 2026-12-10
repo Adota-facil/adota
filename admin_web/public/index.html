@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Adota Fácil | Administração</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <noscript>Ative o JavaScript para acessar o painel administrativo.</noscript>
+  <main id="login" class="login-shell">
+    <section class="login-card">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">♥</span><div><strong>Adota Fácil</strong><small>Administração</small></div></div>
+      <h1>Bem-vindo</h1><p>Entre com sua conta de administrador para acompanhar as adoções e gerenciar a plataforma.</p>
+      <form id="login-form">
+        <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+        <label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required>
+        <button id="login-button" type="submit">Entrar no painel</button>
+      </form>
+      <p id="login-error" role="alert" class="error"></p>
+      <small>Ambiente restrito · Acesso validado pelo servidor</small>
+    </section>
+  </main>
+  <div id="app" class="shell" hidden>
+    <aside>
+      <div class="brand"><span class="brand-icon" aria-hidden="true">♥</span><div><strong>Adota Fácil</strong><small>Gestão de adoções</small></div></div>
+      <nav id="nav" aria-label="Menu administrativo">
+        <button data-page="resumo" aria-current="page">Visão geral</button>
+        <button data-page="animais">Animais</button>
+        <button data-page="adotados">Animais adotados</button>
+        <button data-page="usuarios">Usuários</button>
+        <button data-page="denuncias">Denúncias</button>
+        <button data-page="auditoria">Auditoria</button>
+      </nav>
+      <div class="sidebar-bottom"><span id="account"></span><button id="logout" class="secondary">Sair com segurança</button></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><p class="eyebrow">PAINEL ADMINISTRATIVO</p><h1 id="page-title">Visão geral</h1></div><button id="reload" class="secondary">Atualizar</button></header>
+      <div id="status" class="notice" role="status" aria-live="polite">Carregando…</div>
+      <section id="dashboard" hidden>
+        <form id="filters" class="filters">
+          <label>Início<input name="inicio" type="date"></label>
+          <label>Fim<input name="fim" type="date"></label>
+          <label>Espécie<select name="especie"><option value="">Todas</option><option>Cachorro</option><option>Gato</option><option>Outros</option></select></label>
+          <label>Localização<input name="localizacao" maxlength="120" placeholder="Cidade ou estado"></label>
+          <button type="submit">Filtrar</button><button type="reset" class="secondary">Limpar</button>
+        </form>
+        <p class="muted">Filtros de período e localização não alteram os totais globais de usuários e solicitações. Transições não são filtradas por localização.</p>
+        <div id="metrics" class="metrics"></div>
+        <div class="charts">
+          <article class="panel"><h2>Cadastros e adoções por mês</h2><div id="months"></div></article>
+          <article class="panel"><h2>Distribuição por espécie</h2><div id="species"></div></article>
+          <article class="panel"><h2>Histórico de transições</h2><div id="transitions"></div></article>
+          <article class="panel"><h2>Localidades</h2><div id="locations"></div></article>
+        </div>
+      </section>
+      <section id="records" class="panel" hidden>
+        <div class="records-head"><div><h2 id="record-title">Registros</h2><p id="record-count" class="muted"></p></div><label>Pesquisar registros carregados<input id="record-search" type="search" placeholder="Nome, estado ou ID"></label></div>
+        <div class="table-scroll"><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>
+        <p id="empty" class="muted"></p><button id="more" class="secondary" hidden>Carregar próxima página</button>
+      </section>
+    </main>
+  </div>
+  <dialog id="action-dialog">
+    <form id="action-form">
+      <h2 id="action-title">Confirmar moderação</h2>
+      <p id="action-detail"></p>
+      <label>Justificativa<textarea id="reason" required minlength="5" maxlength="500" rows="4"></textarea></label>
+      <p class="muted">A operação será registrada pela API. Não use informações pessoais desnecessárias.</p>
+      <div class="dialog-actions"><button id="cancel-action" type="button" class="secondary">Cancelar</button><button id="confirm-action" type="submit" class="danger">Confirmar</button></div>
+      <p id="action-error" role="alert" class="error"></p>
+    </form>
+  </dialog>
+  <script type="module" src="./app.mjs"></script>
+</body></html>

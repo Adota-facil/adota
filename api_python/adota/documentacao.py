@@ -32,8 +32,8 @@ ROTAS = {
     ("get", "/conversas"): ("Chat", "Listar minhas conversas", "Apenas conversas das quais a conta participa; sem conteúdo textual na listagem.", PAGINA),
     ("get", "/conversas/{conversa}/mensagens"): ("Chat", "Consultar mensagens", "Apenas participantes. Paginação por cursor ou consulta incremental por depois. O servidor decifra o conteúdo autorizado.", PAGINA),
     ("post", "/conversas/{conversa}/mensagens"): ("Chat", "Enviar mensagem", "Apenas participante ativo. O ID do cliente possui 32 caracteres hexadecimais e permite repetição segura da mesma solicitação.", OK),
-    ("get", "/dashboard/resumo"): ("Dashboard", "Consultar indicadores", "Exige admin=true. Filtros de datas, espécie e localização. Indicadores de usuários e transições têm escopo próprio.", {"totalAnimais": 12, "adotados": 4, "disponiveis": 8, "taxaAdocao": 33.3}),
-    ("get", "/admin/{grupo}"): ("Administração", "Listar registros administrativos", "Exige admin=true. Grupos: usuarios, animais, denuncias, auditoria. Paginação por cursor.", PAGINA),
+    ("get", "/dashboard/resumo"): ("Dashboard", "Consultar indicadores", "Exige admin=true. Filtros de datas, espécie e localização. Totais de usuários e solicitações são globais; transições não são filtradas por localização. Indicadores de animais usam a data de cadastro.", {"totalAnimais": 12, "adotados": 4, "disponiveis": 8, "taxaAdocao": 33.3}),
+    ("get", "/admin/{grupo}"): ("Administração", "Listar registros administrativos", "Exige admin=true. Grupos: usuarios, animais, arquivados, denuncias, auditoria. Paginação por cursor. Usuários incluem tipoAnunciante e status administrativo, sem dados privados de contato. Arquivados são consultados separadamente.", PAGINA),
     ("post", "/admin/usuarios/{uid}/{acao}"): ("Administração", "Bloquear ou desbloquear usuário", "Exige administrador e justificativa. Não permite auto-bloqueio ou moderação de outro administrador.", OK),
     ("post", "/admin/animais/{id_animal}/arquivar"): ("Administração", "Arquivar anúncio por moderação", "Exige administrador e justificativa. Operação com efeito real e auditoria.", OK),
     ("post", "/admin/denuncias/{id_denuncia}/resolver"): ("Administração", "Resolver denúncia", "Exige administrador e justificativa.", OK),
@@ -59,7 +59,7 @@ ERROS = {
 
 def configurar_documentacao(app):
     app.title = "Adota Fácil — API REST"
-    app.version = "1.0.3"
+    app.version = "1.1.0"
     app.description = (
         "API Python do Adota Fácil. Use o token de identidade do Firebase no botão Authorize "
         "(sem prefixo Bearer). Rotas administrativas exigem claim admin=true no servidor. "
