@@ -1,0 +1,20 @@
+name: Documentacao OpenAPI
+on:
+  push:
+    branches: [feature/swagger-documentacao, main]
+    paths: ['api_python/**', '.github/workflows/swagger-validacao.yml']
+  pull_request:
+    paths: ['api_python/adota/**', 'api_python/tests/test_documentacao.py', '.github/workflows/swagger-validacao.yml']
+permissions:
+  contents: read
+jobs:
+  contrato:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r api_python/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: api_python

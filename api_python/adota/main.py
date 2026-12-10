@@ -276,3 +276,8 @@ def remover_conta(pessoa=Depends(token), repo=Depends(repositorio), fotos=Depend
         raise ErroAdota(401, "Confirme sua identidade novamente.")
     excluir_conta(repo, fotos, projeto, pessoa["uid"])
     return {"status": "ok"}
+
+
+from .documentacao import configurar_documentacao
+
+configurar_documentacao(app)
