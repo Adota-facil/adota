@@ -1,11 +1,11 @@
 "use client";
 import {createContext,useContext,useEffect,useState,ReactNode} from "react";
 import {getApps,initializeApp} from "firebase/app";
-import {initializeAuth,inMemoryPersistence,getAuth,onIdTokenChanged,signOut,type Auth,type User} from "firebase/auth";
+import {initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,getAuth,onIdTokenChanged,signOut,type Auth,type User} from "firebase/auth";
 import {getFirestore,doc,getDocFromServer,type Firestore} from "firebase/firestore";
 import {firebaseConfig} from "./config.mjs";
 let instance:{auth:Auth;db:Firestore}|undefined;
-export function services(){if(!instance){const app=getApps()[0]??initializeApp(firebaseConfig);let auth:Auth;try{auth=initializeAuth(app,{persistence:inMemoryPersistence})}catch{auth=getAuth(app)}instance={auth,db:getFirestore(app)}}return instance}
+export function services(){if(!instance){const app=getApps()[0]??initializeApp(firebaseConfig);let auth:Auth;try{auth=initializeAuth(app,{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver})}catch{auth=getAuth(app)}instance={auth,db:getFirestore(app)}}return instance}
 type Session={ready:boolean;user:User|null;admin:boolean;profile:any;error:string;refresh:()=>Promise<void>;logout:()=>Promise<void>};
 const Context=createContext<Session>({ready:false,user:null,admin:false,profile:null,error:"",refresh:async()=>{},logout:async()=>{}});
 export function SessionProvider({children}:{children:ReactNode}){
