@@ -22,8 +22,6 @@ class _Leitor implements AnimalReader {
   Future<List<PetModel>> buscarAnimais() async => [];
   @override
   Future<List<PetModel>> buscarPorCategoria(String categoria) async => [];
-  @override
-  Future<List<PetModel>> buscarPorAnunciante(String anuncianteId) async => [];
 }
 
 void main() {
