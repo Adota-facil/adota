@@ -40,6 +40,14 @@ ROTAS = {
     ("post", "/fotos"): ("Fotografias", "Enviar foto", "Corpo binário JPEG, PNG ou WebP; máximo de 5 MB. Informe o animal na query.", {"id": "0123456789abcdef0123456789abcdef", "url": "https://example.invalid/foto.jpg"}),
     ("delete", "/fotos/{id_foto}"): ("Fotografias", "Descartar foto não utilizada", "Apenas titular; não remove fotos em uso.", OK),
     ("post", "/contas/excluir"): ("Contas", "Excluir a própria conta", "Operação irreversível. Exige autenticação recente (até cinco minutos). Não execute em contas reais durante testes.", OK),
+    ("get", "/admin/usuarios/{uid}/perfil"): ("Administração", "Consultar perfil para suporte", "Exige admin; campos editáveis de conta comum, sem senha ou claims.", {}),
+    ("patch", "/admin/usuarios/{uid}/perfil"): ("Administração", "Corrigir perfil", "Exige admin e justificativa. Não altera e-mail, senha ou permissões. Registra auditoria.", OK),
+    ("post", "/admin/usuarios/cadastrar"): ("Administração", "Cadastrar usuário assistido", "Exige admin, consentimento e permissão Auth de criação. O titular define a senha por recuperação de e-mail.", OK),
+    ("get", "/admin/animais/{id_animal}/detalhes"): ("Administração", "Consultar anúncio para correção", "Inclui anúncios adotados.", ANIMAL),
+    ("put", "/admin/animais/{id_animal}/editar"): ("Administração", "Corrigir anúncio", "Exige admin e justificativa; preserva tutor e estado da adoção.", OK),
+    ("post", "/admin/animais/cadastrar"): ("Administração", "Cadastrar anúncio assistido", "Exige tutor anunciante ativo, autorização e justificativa.", OK),
+    ("post", "/admin/animais/fotos"): ("Fotografias", "Enviar foto assistida", "Exige admin, tutor ativo, autorização e justificativa; valida mídia e titularidade.", OK),
+
 }
 
 ERROS = {
@@ -102,7 +110,7 @@ def configurar_documentacao(app):
                 codigos.add("404")
             if metodo != "get":
                 codigos.add("409")
-            if caminho == "/fotos":
+            if caminho in ("/fotos", "/admin/animais/fotos"):
                 codigos.update(("413", "415", "502"))
                 operacao["requestBody"] = {"required": True, "content": {
                     "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
