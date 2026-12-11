@@ -83,14 +83,17 @@ def editar_perfil(repo, projeto, operador, uid, dados):
             raise ErroAdota(403, "Perfil indisponível.")
         campos = [k for k, v in valores.items() if atual.get(k) != v]
         animais = []
-        if "nome" in campos:
+        if "nome" in campos or (valores["tipo"] == "adotante" and atual.get("tipo") in TIPOS_ANUNCIANTE):
             animais = list(db.collection("animais").where(filter=FieldFilter("anuncianteId", "==", uid)).limit(201).stream(transaction=t))
             if len(animais) > 200:
                 raise ErroAdota(409, "Mais de 200 anúncios. Solicite revisão técnica para corrigir o nome.")
+        if valores["tipo"] == "adotante" and atual.get("tipo") in TIPOS_ANUNCIANTE and any(p.to_dict().get("adotado") is not True for p in animais):
+            raise ErroAdota(409, "O usuário ainda possui anúncios disponíveis. Preserve o perfil anunciante.")
         if campos:
             t.update(ref, {k: valores[k] for k in campos})
-            for pet in animais:
-                t.update(pet.reference, {"usuarioNome": valores["nome"]})
+            if "nome" in campos:
+                for pet in animais:
+                    t.update(pet.reference, {"usuarioNome": valores["nome"]})
             registrar(t, db, operador, uid, "editar_perfil", dados.motivo, campos)
     executar(db.transaction())
 

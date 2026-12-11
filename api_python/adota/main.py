@@ -316,7 +316,7 @@ def cadastrar_pet_admin(dados: CriarPet, operador=Depends(administrador), repo=D
 
 @app.post("/admin/animais/fotos")
 async def foto_admin(request: Request, animal: Annotated[Identificador, Query()], tutor: Annotated[Identificador, Query()],
-                     motivo: Annotated[str, Query(min_length=5, max_length=500)], autorizado: Annotated[bool, Query()],
+                     autorizado: Annotated[bool, Query()],
                      operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase), fotos=Depends(midias)):
     if not autorizado:
         raise ErroAdota(400, "Confirme autorização do tutor.")
@@ -329,7 +329,7 @@ async def foto_admin(request: Request, animal: Annotated[Identificador, Query()]
     origem = os.environ.get("ADOTA_DEMO_MEDIA_URL", "http://10.0.2.2:8000").rstrip("/")
     resultado = await run_in_threadpool(fotos.enviar, tutor, animal, bytes(dados), origem)
     repo.db.collection("auditoriaAdmin").document().create({"acao": "enviar_foto_assistida",
-        "adminId": operador["uid"], "alvoId": animal, "motivo": motivo,
+        "adminId": operador["uid"], "alvoId": animal, "motivo": "Envio de foto assistido autorizado",
         "status": "concluido", "criadoEm": firestore.SERVER_TIMESTAMP})
     return resultado
 

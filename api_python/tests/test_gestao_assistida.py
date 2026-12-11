@@ -3,7 +3,7 @@ from pydantic import ValidationError
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 
-from adota.main import app, token, usuario, administrador
+from adota.main import app, token, usuario, administrador, repositorio, firebase, midias
 from adota.gestao_assistida import CriarPerfil, CriarPet, EditarPerfil, EditarPet, conta_comum
 from adota.schemas import ErroAdota
 
@@ -30,9 +30,10 @@ def test_nao_edita_admin():
     assert e.value.status == 403
 
 def test_rotas_assistidas_requerem_claim_admin():
-    def negar():
-        raise ErroAdota(403, "Acesso administrativo necessário.")
-    app.dependency_overrides[administrador] = negar
+    app.dependency_overrides[usuario] = lambda: {"uid":"comum", "admin": False}
+    app.dependency_overrides[repositorio] = lambda: MagicMock()
+    app.dependency_overrides[firebase] = lambda: MagicMock()
+    app.dependency_overrides[midias] = lambda: MagicMock()
     try:
         with TestClient(app) as c:
             for metodo, url, corpo in [
@@ -43,8 +44,7 @@ def test_rotas_assistidas_requerem_claim_admin():
                 ("PUT", "/admin/animais/pet/editar", {"animal": PET, "motivo": MOTIVO}),
                 ("POST", "/admin/animais/cadastrar", {"id":"pet", "tutor":"tutor", "animal":PET, "motivo":MOTIVO, "autorizado":True}),
             ]:
-                # Override only the admin dependency; other dependencies are lazy and
-                # may need explicit mock overrides in a non-emulator environment.
                 assert c.request(metodo, url, json=corpo).status_code == 403
     finally:
-        app.dependency_overrides.pop(administrador, None)
+        for dep in (usuario, repositorio, firebase, midias):
+            app.dependency_overrides.pop(dep, None)
