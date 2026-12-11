@@ -41,11 +41,12 @@ class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository
     Query<Map<String, dynamic>> consulta = _firestore.collection(_colecao).where('adotado', isEqualTo: false);
     if (categoria != null) consulta = consulta.where('especie', isEqualTo: categoria);
     consulta = consulta.orderBy('criadoEm', descending: true);
+    if (cursor != null && cursor is! DocumentSnapshot<Map<String,dynamic>>) throw ArgumentError('Cursor incompatível.');
     if (cursor is DocumentSnapshot<Map<String,dynamic>>) consulta = consulta.startAfterDocument(cursor);
     final snapshot = await consulta.limit(26).get();
     final docs = snapshot.docs.take(25).toList();
     return PaginaAnimais(docs.map((d)=>PetModel.fromFirestore(d.data(),d.id)).toList(),
-      docs.isEmpty ? cursor : docs.last, snapshot.docs.length > 25);
+      snapshot.docs.length > 25 ? docs.last : null, snapshot.docs.length > 25);
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:adota_facil/controllers/cadastro_animal_controller.dart';
 import 'dart:typed_data';
 import 'package:adota_facil/services/adota_ambiente.dart';
 import 'package:adota_facil/services/cache_catalogo.dart';
@@ -20,12 +21,9 @@ class HomeController extends ChangeNotifier
       'Não foi possível carregar os animais.';
   static const String _erroFiltrarCategoria =
       'Não foi possível carregar os animais dessa categoria.';
-  static const String _erroCadastrarAnimal =
-      'Não foi possível cadastrar o animal.';
 
   final AnimalRepository _repository;
-  final PreparacaoFotoAnimal _preparacaoFoto;
-  final EnvioFotosAnimal _envioFotos;
+  late final CadastroAnimalOperacoes _cadastro;
   final AnalyticsService _analytics;
   final CacheCatalogo? cache;
 
@@ -39,8 +37,15 @@ class HomeController extends ChangeNotifier
     this.cache,
     PreparacaoFotoAnimal? preparacaoFoto,
     EnvioFotosAnimal? envioFotos,
-  }) : _preparacaoFoto = preparacaoFoto ?? PreparacaoFotoAnimalService(_repository, estrategiaFoto, ArmazenamentoBase64()),
-       _envioFotos = envioFotos ?? ArmazenamentoFotosService();
+  }) {
+    _cadastro = CadastroAnimalOperacoes(_repository,
+      preparacaoFoto ?? PreparacaoFotoAnimalService(_repository, estrategiaFoto, ArmazenamentoBase64()),
+      envioFotos ?? ArmazenamentoFotosService(), _analytics, () async {
+        await cache?.limpar();
+        await carregarAnimais();
+      }, usarEnvioMultiplo: adotaApiPython);
+    _cadastro.addListener(_aoMudarCadastro);
+  }
 
   List<PetModel> _animais = [];
   Object? _cursor;
@@ -68,9 +73,8 @@ class HomeController extends ChangeNotifier
   @override
   String? get erro => _erro;
 
-  bool _salvando = false;
   @override
-  bool get salvando => _salvando;
+  bool get salvando => _cadastro.salvando;
 
   Future<void> invalidarCatalogo() async {
     if (_encerrado) return;
@@ -173,84 +177,26 @@ class HomeController extends ChangeNotifier
   }
 
   @override
-  String gerarNovoId() => _repository.gerarNovoId();
+  String gerarNovoId() => _cadastro.gerarNovoId();
 
   @override
-  Future<bool> cadastrarAnimal(PetModel animal, {File? arquivoFoto}) async {
-    if (adotaApiPython && arquivoFoto != null) {
-      try {
-        return await salvarComFotos(animal, [await arquivoFoto.readAsBytes()]);
-      } on FileSystemException {
-        _erro = _erroCadastrarAnimal;
-        notifyListeners();
-        return false;
-      }
-    }
-    _salvando = true;
-    notifyListeners();
-    try {
-      final animalParaSalvar = arquivoFoto != null
-          ? await _preparacaoFoto.prepararComFoto(animal, arquivoFoto)
-          : animal;
+  Future<bool> cadastrarAnimal(PetModel animal, {File? arquivoFoto}) =>
+      _cadastro.cadastrarAnimal(animal, arquivoFoto: arquivoFoto);
 
-      await _repository.cadastrarAnimal(animalParaSalvar);
-      await cache?.limpar();
-      await carregarAnimais();
-      await _analytics.logPetCadastrado(especie: animalParaSalvar.especie);
-      _erro = null;
-      return true;
-    } catch (e) {
-      _erro = _erroCadastrarAnimal;
-      notifyListeners();
-      return false;
-    } finally {
-      _salvando = false;
-      notifyListeners();
-    }
-  }
+  Future<bool> salvarComFotos(PetModel animal, List<Uint8List> fotos, {bool atualizar = false}) =>
+      _cadastro.salvarComFotos(animal, fotos, atualizar: atualizar);
 
-  Future<bool> salvarComFotos(PetModel animal, List<Uint8List> fotos, {bool atualizar = false}) async {
-    if (_salvando) return false;
-    _salvando = true;
-    notifyListeners();
-    FotosEnviadas? enviadas;
-    var persistido = false;
-    try {
-      final id = animal.id.isNotEmpty ? animal.id : _repository.gerarNovoId();
-      var pet = animal.copyWith(id: id);
-      if (fotos.isNotEmpty) {
-        enviadas = await _envioFotos.salvar(uid: animal.anuncianteId, pasta: 'pets/${animal.anuncianteId}/$id', fotos: fotos);
-        pet = pet.copyWith(fotoUrl: enviadas.urls.first, fotos: enviadas.urls, fotoBase64: '', fotosBase64: []);
-      } else if (!atualizar) {
-        throw ArgumentError('Adicione uma foto.');
-      }
-      if (atualizar) {
-        await _repository.atualizarAnimal(pet);
-      } else {
-        await _repository.cadastrarAnimal(pet);
-      }
-      persistido = true;
-      await cache?.limpar();
-      await carregarAnimais();
-      if (!atualizar) {
-        try { await _analytics.logPetCadastrado(especie: pet.especie); } catch (_) {}
-      }
-      _erro = null;
-      return true;
-    } catch (_) {
-      if (!persistido) await enviadas?.limpar();
-      _erro = atualizar ? 'Não foi possível atualizar o animal.' : _erroCadastrarAnimal;
-      return false;
-    } finally {
-      _salvando = false;
-      notifyListeners();
-    }
+  void _aoMudarCadastro() {
+    _erro = _cadastro.erro;
+    if (!_encerrado) notifyListeners();
   }
 
   @override
   void dispose() {
     _encerrado = true;
     _geracao++;
+    _cadastro.removeListener(_aoMudarCadastro);
+    _cadastro.dispose();
     super.dispose();
   }
 }

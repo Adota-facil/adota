@@ -21,6 +21,7 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
     Object? cursor,
     bool meus = false,
   }) async {
+    if (cursor != null && cursor is! String) throw ArgumentError('Cursor incompatível.');
     final resposta = await api.solicitar(
       meus ? '/meus-animais' : '/animais',
       autenticado: meus,
@@ -87,6 +88,7 @@ class AnimalApiRepository implements AnimalRepository, AnimalPaginadoRepository 
 
   @override
   Future<void> atualizarAnimal(PetModel animal) async {
+    if (animal.id.isEmpty) throw ArgumentError('O animal precisa de um id.');
     await api.solicitar(_caminho(animal.id), metodo: 'PUT', corpo: _dados(animal));
   }
 

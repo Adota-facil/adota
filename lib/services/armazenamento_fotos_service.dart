@@ -23,7 +23,41 @@ abstract class EnvioFotosAnimal {
   Future<FotosEnviadas> salvar({required String uid, required String pasta, required List<Uint8List> fotos});
 }
 
+abstract class DestinoFotoAnimal {
+  Future<String> enviar(Uint8List bytes, {required String pasta, required String nome, required void Function(Future<void> Function()) registrarLimpeza});
+}
+
+class DestinoFotoApi implements DestinoFotoAnimal {
+  final AdotaApiService api;
+  const DestinoFotoApi({this.api = const AdotaApiService()});
+  @override
+  Future<String> enviar(Uint8List bytes, {required String pasta, required String nome, required void Function(Future<void> Function()) registrarLimpeza}) async {
+    final partes = pasta.split('/');
+    final animal = partes.length == 3 && partes.first == 'pets' ? partes.last : null;
+    final resultado = await api.enviarFoto(bytes, animal: animal);
+    final id = resultado['id'] as String;
+    registrarLimpeza(() async { await api.solicitar('/fotos/$id', metodo: 'DELETE'); });
+    return resultado['url'] as String;
+  }
+}
+
+class DestinoFotoFirebase implements DestinoFotoAnimal {
+  @override
+  Future<String> enviar(Uint8List bytes, {required String pasta, required String nome, required void Function(Future<void> Function()) registrarLimpeza}) async {
+    final ref = FirebaseStorage.instance.ref('$pasta/$nome.jpg');
+    registrarLimpeza(ref.delete);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    return ref.getDownloadURL();
+  }
+}
+
 class ArmazenamentoFotosService implements EnvioFotosAnimal {
+  final DestinoFotoAnimal _destino;
+  final String? Function() _uidAtual;
+  ArmazenamentoFotosService({DestinoFotoAnimal? destino, String? Function()? uidAtual})
+    : _destino = destino ?? (adotaApiPython ? const DestinoFotoApi() : DestinoFotoFirebase()),
+      _uidAtual = uidAtual ?? (() => FirebaseAuth.instance.currentUser?.uid);
+
   static const limiteBytes = 5 * 1024 * 1024;
 
   static Future<Uint8List> baixar(String url, {http.Client? cliente}) async {
@@ -89,7 +123,7 @@ class ArmazenamentoFotosService implements EnvioFotosAnimal {
     required String pasta,
     required List<Uint8List> fotos,
   }) async {
-    if (FirebaseAuth.instance.currentUser?.uid != uid)
+    if (_uidAtual() != uid)
       throw StateError('Sessão inválida.');
     if (fotos.isEmpty ||
         fotos.length > 5 ||
@@ -100,27 +134,7 @@ class ArmazenamentoFotosService implements EnvioFotosAnimal {
     final lote = DateTime.now().microsecondsSinceEpoch;
     try {
       for (var i = 0; i < fotos.length; i++) {
-        if (adotaApiPython) {
-          final partes = pasta.split('/');
-          final animal = partes.length == 3 && partes.first == 'pets'
-              ? partes.last
-              : null;
-          const api = AdotaApiService();
-          final resultado = await api.enviarFoto(fotos[i], animal: animal);
-          final id = resultado['id'] as String;
-          enviados._limpezas.add(() async {
-            await api.solicitar('/fotos/$id', metodo: 'DELETE');
-          });
-          enviados.urls.add(resultado['url'] as String);
-          continue;
-        }
-        final ref = FirebaseStorage.instance.ref('$pasta/${lote}_$i.jpg');
-        enviados._limpezas.add(ref.delete);
-        await ref.putData(
-          fotos[i],
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-        enviados.urls.add(await ref.getDownloadURL());
+        enviados.urls.add(await _destino.enviar(fotos[i], pasta: pasta, nome: '${lote}_$i', registrarLimpeza: enviados._limpezas.add));
       }
       return enviados;
     } catch (_) {
