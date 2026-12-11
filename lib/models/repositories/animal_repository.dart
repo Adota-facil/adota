@@ -61,7 +61,10 @@ class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository
     if (categoria != null) consulta = consulta.where('especie', isEqualTo: categoria);
     consulta = consulta.orderBy('criadoEm', descending: true);
     if (cursor != null && cursor is! DocumentSnapshot<Map<String,dynamic>>) throw ArgumentError('Cursor incompatível.');
-    if (cursor is DocumentSnapshot<Map<String,dynamic>>) consulta = consulta.startAfterDocument(cursor);
+    if (cursor is DocumentSnapshot<Map<String,dynamic>>) {
+      if (categoria != null && cursor.data()?['especie'] != categoria) throw ArgumentError('Cursor incompatível.');
+      consulta = consulta.startAfterDocument(cursor);
+    }
     final snapshot = await consulta.limit(26).get();
     final docs = snapshot.docs.take(25).toList();
     return PaginaAnimais(docs.map((d)=>PetModel.fromFirestore(d.data(),d.id)).toList(),
@@ -114,13 +117,18 @@ class AnimalRepositoryImpl implements AnimalRepository, AnimalPaginadoRepository
 
   @override
   Future<PetModel> buscarPorId(String id) async {
-    final doc = await _firestore.collection(_colecao).doc(id).get();
-
-    if (!doc.exists || doc.data()?['adotado'] == true) {
-      throw StateError('Animal não encontrado.');
+    try {
+      final doc = await _firestore.collection(_colecao).doc(id).get();
+      if (!doc.exists || doc.data()?['adotado'] == true) {
+        throw StateError('Animal não encontrado.');
+      }
+      return PetModel.fromFirestore(doc.data()!, doc.id);
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied' || e.code == 'not-found') {
+        throw StateError('Animal não encontrado.');
+      }
+      rethrow;
     }
-
-    return PetModel.fromFirestore(doc.data()!, doc.id);
   }
 
   @override
