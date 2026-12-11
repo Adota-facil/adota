@@ -8,3 +8,18 @@ export function csv(rows){return "\uFEFF"+rows.map(row=>row.map(v=>{let s=String
 export function adminAction(page,row,uid){const id=pathId(row.id);if(page==="usuarios"&&row.id!==uid&&row.administrador===false&&row.contaInexistente===false)return {label:row.bloqueado?"Desbloquear":"Bloquear",path:"/admin/usuarios/"+id+"/"+(row.bloqueado?"desbloquear":"bloquear")};if(page==="animais"&&row.adotado===false)return {label:"Arquivar",path:"/admin/animais/"+id+"/arquivar"};if(page==="denuncias"&&row.status==="pendente")return {label:"Resolver",path:"/admin/denuncias/"+id+"/resolver"};return null}
 export function validPeriod(start,end){return !start||!end||start<=end}
 export function validateProfile(v){const name=String(v.nome??"").trim();const phone=String(v.telefone??"").replace(/\D/g,"").replace(/^55(?=\d{11}$)/,"");if(!name||name.length>250)throw new Error("Informe seu nome.");if(!/^[1-9]\d9\d{8}$/.test(phone))throw new Error("Informe um celular brasileiro com DDD.");if(!["adotante","anunciante","ambos"].includes(v.tipo))throw new Error("Escolha um perfil.");if(v.tipo!=="adotante"&&!["Protetor Independente","ONG","Abrigo"].includes(v.tipoAnunciante))throw new Error("Escolha o tipo de anunciante.");return {nome:name,telefone:phone,tipo:v.tipo,tipoAnunciante:v.tipo==="adotante"?null:v.tipoAnunciante,cidade:String(v.cidade??"").trim().slice(0,120),estado:String(v.estado??"").trim().slice(0,120)}}
+
+// Only allow known internal routes; never accept arbitrary redirect URLs.
+export function safeReturn(value,admin=false){
+ if(typeof value!=="string"||value.length>600||!/^\/(?:[a-z-]+(?:\/[A-Za-z0-9_%.-]+)?)?$/.test(value))return "/";
+ if(value==="/"||["/pets","/sobre","/download","/privacidade","/termos","/conta","/favoritos","/meus-animais","/anunciar","/mensagens"].includes(value))return value;
+ if(value==="/admin")return admin?value:"/";
+ const match=value.match(/^\/(pet|anunciante|editar|mensagens)\/([^/]+)$/);
+ if(match){try{const id=decodeURIComponent(match[2]);return "/"+match[1]+"/"+pathId(id)}catch{}}
+ return "/";
+}
+export function profileComplete(profile){try{validateProfile(profile);return true}catch{return false}}
+export function loginDestination(profile,admin,next){
+ const target=safeReturn(next,admin);
+ return profileComplete(profile)?target:"/conta"+(target!=="/"&&target!=="/conta"?"?next="+encodeURIComponent(target):"");
+}
