@@ -19,7 +19,11 @@ class FotosEnviadas {
   }
 }
 
-class ArmazenamentoFotosService {
+abstract class EnvioFotosAnimal {
+  Future<FotosEnviadas> salvar({required String uid, required String pasta, required List<Uint8List> fotos});
+}
+
+class ArmazenamentoFotosService implements EnvioFotosAnimal {
   static const limiteBytes = 5 * 1024 * 1024;
 
   static Future<Uint8List> baixar(String url, {http.Client? cliente}) async {
@@ -79,6 +83,7 @@ class ArmazenamentoFotosService {
     return bytes;
   }
 
+  @override
   Future<FotosEnviadas> salvar({
     required String uid,
     required String pasta,

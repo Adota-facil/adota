@@ -9,6 +9,7 @@ import 'package:adota_facil/models/repositories/animal_repository.dart';
 import 'package:adota_facil/services/analytics_service.dart';
 import 'package:adota_facil/services/armazenamento_base64.dart';
 import 'package:adota_facil/services/estrategia_armazenamento_foto.dart';
+import 'package:adota_facil/services/preparacao_foto_animal.dart';
 import 'package:flutter/material.dart';
 
 class HomeController extends ChangeNotifier
@@ -23,7 +24,8 @@ class HomeController extends ChangeNotifier
       'Não foi possível cadastrar o animal.';
 
   final AnimalRepository _repository;
-  final EstrategiaArmazenamentoFoto _estrategiaFoto;
+  final PreparacaoFotoAnimal _preparacaoFoto;
+  final EnvioFotosAnimal _envioFotos;
   final AnalyticsService _analytics;
   final CacheCatalogo? cache;
 
@@ -31,11 +33,14 @@ class HomeController extends ChangeNotifier
 
   HomeController(
     this._repository,
-    this._estrategiaFoto,
+    EstrategiaArmazenamentoFoto estrategiaFoto,
     this._analytics, {
     this._aoAtualizarAnimais,
     this.cache,
-  });
+    PreparacaoFotoAnimal? preparacaoFoto,
+    EnvioFotosAnimal? envioFotos,
+  }) : _preparacaoFoto = preparacaoFoto ?? PreparacaoFotoAnimalService(_repository, estrategiaFoto, ArmazenamentoBase64()),
+       _envioFotos = envioFotos ?? ArmazenamentoFotosService();
 
   List<PetModel> _animais = [];
   Object? _cursor;
@@ -185,7 +190,7 @@ class HomeController extends ChangeNotifier
     notifyListeners();
     try {
       final animalParaSalvar = arquivoFoto != null
-          ? await _prepararComFoto(animal, arquivoFoto)
+          ? await _preparacaoFoto.prepararComFoto(animal, arquivoFoto)
           : animal;
 
       await _repository.cadastrarAnimal(animalParaSalvar);
@@ -214,7 +219,7 @@ class HomeController extends ChangeNotifier
       final id = animal.id.isNotEmpty ? animal.id : _repository.gerarNovoId();
       var pet = animal.copyWith(id: id);
       if (fotos.isNotEmpty) {
-        enviadas = await ArmazenamentoFotosService().salvar(uid: animal.anuncianteId, pasta: 'pets/${animal.anuncianteId}/$id', fotos: fotos);
+        enviadas = await _envioFotos.salvar(uid: animal.anuncianteId, pasta: 'pets/${animal.anuncianteId}/$id', fotos: fotos);
         pet = pet.copyWith(fotoUrl: enviadas.urls.first, fotos: enviadas.urls, fotoBase64: '', fotosBase64: []);
       } else if (!atualizar) {
         throw ArgumentError('Adicione uma foto.');
@@ -240,22 +245,6 @@ class HomeController extends ChangeNotifier
       _salvando = false;
       notifyListeners();
     }
-  }
-
-  Future<PetModel> _prepararComFoto(PetModel animal, File arquivoFoto) async {
-    final petId = animal.id.isNotEmpty ? animal.id : _repository.gerarNovoId();
-    final resultado = await EstrategiaArmazenamentoFotoHelper.salvarComFallback(
-      _estrategiaFoto,
-      arquivoFoto,
-      petId,
-      fallback: ArmazenamentoBase64(),
-      pasta: 'pets',
-    );
-    return animal.copyWith(
-      id: petId,
-      fotoUrl: resultado.url ?? '',
-      fotoBase64: resultado.base64 ?? '',
-    );
   }
 
   @override

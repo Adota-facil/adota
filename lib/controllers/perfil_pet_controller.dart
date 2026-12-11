@@ -1,9 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:adota_facil/models/repositories/perfil_anunciante_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:adota_facil/models/pet_model.dart';
 
 class PerfilPetController extends ChangeNotifier {
+  final PerfilAnuncianteReader _perfis;
+  final AvaliacaoRepository _avaliacoes;
+
+  PerfilPetController({PerfilAnuncianteReader? perfis, AvaliacaoRepository? avaliacoes})
+      : _perfis = perfis ?? PerfilAnuncianteFirebase(),
+        _avaliacoes = avaliacoes ?? AvaliacaoFirebaseRepository();
+
   String nomeAnunciante = '';
   String? fotoAnunciante;
   bool carregandoAnunciante = true;
@@ -30,36 +36,16 @@ class PerfilPetController extends ChangeNotifier {
       nomeAnunciante = pet.usuarioNome;
     }
 
-    if (FirebaseAuth.instance.currentUser?.uid == pet.anuncianteId) {
-      try {
-        final docUsuario = await FirebaseFirestore.instance
-            .collection('usuarios')
-            .doc(pet.anuncianteId)
-            .get();
-
-        if (docUsuario.exists && docUsuario.data() != null) {
-          final dados = docUsuario.data()!;
-          if (nomeAnunciante.isEmpty ||
-              nomeAnunciante == 'Protetor Independente') {
-            nomeAnunciante =
-                dados['nome'] ??
-                dados['name'] ??
-                dados['nomeCompleto'] ??
-                'Protetor Independente';
-          }
-          fotoAnunciante = dados['fotoUrl'];
+    try {
+      final dados = await _perfis.perfilProprio(pet.anuncianteId);
+      if (dados != null) {
+        if (nomeAnunciante.isEmpty || nomeAnunciante == 'Protetor Independente') {
+          nomeAnunciante = dados['nome'] ?? dados['name'] ?? dados['nomeCompleto'] ?? 'Protetor Independente';
         }
-
-      } catch (e) {
-        if (nomeAnunciante.isEmpty) {
-          nomeAnunciante = 'Protetor Independente';
-        }
+        fotoAnunciante = dados['fotoUrl'];
       }
-    } else {
-      if (nomeAnunciante.isEmpty) {
-        nomeAnunciante = 'Protetor Independente';
-      }
-    }
+    } catch (_) {}
+    if (nomeAnunciante.isEmpty) nomeAnunciante = 'Protetor Independente';
 
     if (pet.anuncianteId.isNotEmpty) await _recalcularMediaAvaliacoes(pet.anuncianteId);
     carregandoAnunciante = false;
@@ -68,25 +54,9 @@ class PerfilPetController extends ChangeNotifier {
 
   Future<void> _recalcularMediaAvaliacoes(String anuncianteId) async {
     try {
-      final snapshotAvaliacoes = await FirebaseFirestore.instance
-          .collection('avaliacoes')
-          .where('anuncianteId', isEqualTo: anuncianteId)
-          .get();
-
-      if (snapshotAvaliacoes.docs.isNotEmpty) {
-        quantidadeAvaliacoes = snapshotAvaliacoes.docs.length;
-        double somaNotas = 0.0;
-
-        for (var doc in snapshotAvaliacoes.docs) {
-          final nota = (doc.data()['nota'] ?? 0).toDouble();
-          somaNotas += nota;
-        }
-
-        mediaAvaliacao = somaNotas / quantidadeAvaliacoes;
-      } else {
-        quantidadeAvaliacoes = 0;
-        mediaAvaliacao = 0.0;
-      }
+      final notas = await _avaliacoes.notas(anuncianteId);
+      quantidadeAvaliacoes = notas.length;
+      mediaAvaliacao = notas.isEmpty ? 0.0 : notas.reduce((a, b) => a + b) / notas.length;
     } catch (e) {
       quantidadeAvaliacoes = 0;
       mediaAvaliacao = 0.0;
@@ -101,13 +71,7 @@ class PerfilPetController extends ChangeNotifier {
   }) async {
     if (avaliadorId == 'anônimo' || avaliadorId == anuncianteId || nota < 1 || nota > 5 || comentario.length > 500) return false;
     try {
-      await FirebaseFirestore.instance.collection('avaliacoes').add({
-        'anuncianteId': anuncianteId,
-        'avaliadorId': avaliadorId,
-        'nota': nota,
-        'comentario': comentario,
-        'criadoEm': FieldValue.serverTimestamp(),
-      });
+      await _avaliacoes.registrar(anuncianteId: anuncianteId, avaliadorId: avaliadorId, nota: nota, comentario: comentario);
 
       await _recalcularMediaAvaliacoes(anuncianteId);
 
