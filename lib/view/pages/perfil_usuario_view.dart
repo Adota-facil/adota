@@ -9,6 +9,9 @@ import 'package:adota_facil/view/pages/editar_perfil_view.dart';
 import 'package:adota_facil/view/pages/meus_anuncios_view.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
+import 'package:adota_facil/view/widgets/ajuste_foto_widget.dart';
 import 'package:provider/provider.dart';
 
 class PerfilUsuarioView extends StatefulWidget {
@@ -47,6 +50,32 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _editarFotoPerfil() async {
+    final uid = _controller.usuarioId;
+    if (uid == null) return;
+    final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (arquivo == null || !mounted) return;
+    final originais = await arquivo.readAsBytes();
+    if (!mounted) return;
+    final bytes = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(builder: (_) => AjusteFoto(imageBytes: originais)),
+    );
+    if (bytes == null || !mounted) return;
+    final sucesso = await _controller.salvarFotoPerfil(uid, bytes);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+      sucesso ? 'Foto de perfil atualizada!' : 'Não foi possível salvar a foto.',
+    )));
+  }
+
+  Future<void> _sairDaConta() async {
+    await _controller.sairDaConta();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Sessão encerrada com sucesso.')),
+    );
   }
 
   Widget _construirItemInformacao({
@@ -245,7 +274,7 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
                         right: 0,
                         child: GestureDetector(
                           onTap: () =>
-                              _controller.editarFotoPerfil(context, usuario),
+                              _editarFotoPerfil(),
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: const BoxDecoration(
@@ -383,7 +412,7 @@ class _PerfilUsuarioViewState extends State<PerfilUsuarioView> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                onPressed: () => _controller.sairDaConta(context),
+                onPressed: () => _sairDaConta(),
                 child: const Text(
                   'Sair da Conta',
                   style: TextStyle(

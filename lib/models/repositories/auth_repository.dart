@@ -4,32 +4,57 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-abstract class AuthRepository {
-  String? get uidAtual;
-  Stream<String?> get mudancasDeUsuario;
-  Future<String> cadastrar({required String email, required String senha});
-  Future<String> login({required String email, required String senha});
-  Future<UserCredential> loginComGoogle();
-  Future<void> alterarSenha({
-    required String senhaAtual,
-    required String novaSenha,
-  });
-  Future<void> recuperarSenha({required String email});
-  Future<void> logout();
-  Future<void> excluirConta({required String senha});
-}
+import 'auth_contract.dart';
+export 'auth_contract.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
+  final _operacoes = _FirebaseAuthOperacoes();
+
+  Future<T> _executar<T>(Future<T> Function() operacao) async {
+    try {
+      return await operacao();
+    } on FirebaseAuthException catch (e) {
+      throw FalhaAutenticacao(code: e.code);
+    }
+  }
+
+  @override
+  String? get uidAtual => _operacoes.uidAtual;
+  @override
+  Stream<String?> get mudancasDeUsuario => _operacoes.mudancasDeUsuario;
+  @override
+  Future<String> cadastrar({required String email, required String senha}) =>
+      _executar(() => _operacoes.cadastrar(email: email, senha: senha));
+  @override
+  Future<String> login({required String email, required String senha}) =>
+      _executar(() => _operacoes.login(email: email, senha: senha));
+  @override
+  Future<UsuarioAutenticado?> loginComGoogle() => _executar(() async {
+    final usuario = (await _operacoes.loginComGoogle()).user;
+    return usuario == null ? null : UsuarioAutenticado(uid: usuario.uid,
+      displayName: usuario.displayName, email: usuario.email, photoURL: usuario.photoURL);
+  });
+  @override
+  Future<void> alterarSenha({required String senhaAtual, required String novaSenha}) =>
+      _executar(() => _operacoes.alterarSenha(senhaAtual: senhaAtual, novaSenha: novaSenha));
+  @override
+  Future<void> recuperarSenha({required String email}) =>
+      _executar(() => _operacoes.recuperarSenha(email: email));
+  @override
+  Future<void> logout() => _executar(_operacoes.logout);
+  @override
+  Future<void> excluirConta({required String senha}) =>
+      _executar(() => _operacoes.excluirConta(senha: senha));
+}
+
+class _FirebaseAuthOperacoes {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  @override
   String? get uidAtual => _auth.currentUser?.uid;
 
-  @override
   Stream<String?> get mudancasDeUsuario =>
       _auth.authStateChanges().map((usuario) => usuario?.uid);
 
-  @override
   Future<String> cadastrar({
     required String email,
     required String senha,
@@ -41,7 +66,6 @@ class AuthRepositoryImpl implements AuthRepository {
     return credencial.user!.uid;
   }
 
-  @override
   Future<String> login({required String email, required String senha}) async {
     final credencial = await _auth.signInWithEmailAndPassword(
       email: email,
@@ -50,7 +74,6 @@ class AuthRepositoryImpl implements AuthRepository {
     return credencial.user!.uid;
   }
 
-  @override
   Future<UserCredential> loginComGoogle() async {
     if (adotaEmuladores) {
       throw FirebaseAuthException(code: 'operation-not-allowed');
@@ -70,7 +93,6 @@ class AuthRepositoryImpl implements AuthRepository {
     return _auth.signInWithCredential(credencial);
   }
 
-  @override
   Future<void> alterarSenha({
     required String senhaAtual,
     required String novaSenha,
@@ -89,14 +111,11 @@ class AuthRepositoryImpl implements AuthRepository {
     await usuario.updatePassword(novaSenha);
   }
 
-  @override
   Future<void> recuperarSenha({required String email}) =>
       _auth.sendPasswordResetEmail(email: email);
 
-  @override
   Future<void> logout() => _auth.signOut();
 
-  @override
   Future<void> excluirConta({required String senha}) async {
     final usuario = _auth.currentUser;
     final email = usuario?.email;
