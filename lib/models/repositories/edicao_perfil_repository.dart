@@ -4,7 +4,11 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-class EdicaoPerfilRepository {
+abstract class FotoPerfilWriter {
+  Future<void> salvarFoto(String uid, Uint8List bytes);
+}
+
+class EdicaoPerfilRepository implements FotoPerfilWriter {
   Future<void> salvar({required String uid, required String nome, required String telefone, required String estado, required String cidade, required String tipo, String? tipoAnunciante}) async {
     if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('Sessão inválida.');
     if (nome.trim().isEmpty || !['adotante', 'anunciante', 'ambos'].contains(tipo)) throw ArgumentError('Dados inválidos.');
@@ -25,6 +29,7 @@ class EdicaoPerfilRepository {
     return base64Encode(bytes);
   }
 
+  @override
   Future<void> salvarFoto(String uid, Uint8List bytes) async {
     if (FirebaseAuth.instance.currentUser?.uid != uid) {
       throw StateError('Sessão inválida.');

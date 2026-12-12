@@ -273,3 +273,106 @@ def test_chat_privado_cifrado_e_exclusao(monkeypatch):
         assert conversa not in [c["id"] for c in cliente.get(rota, headers=terceiro).json()["itens"]]
         assert cliente.post("/contas/excluir", headers=h_adotante).status_code == 200
         assert not ref.get().exists and not ref.collection("mensagensAdocao").document(dados["id"]).get().exists
+
+
+def test_contrato_catalogo_firestore_api_com_paginacao():
+    from datetime import datetime, timezone
+
+    projeto = firebase()
+    assert projeto.demo
+    tutor, h_tutor = entrar({"nome": "Tutor contrato", "tipo": "anunciante"})
+    outro, h_outro = entrar({"nome": "Outro contrato", "tipo": "anunciante"})
+    colecao = projeto.db.collection("animais")
+    prefixo = uuid4().hex
+    publicos = [f"{prefixo}{i:02d}" for i in range(27)]
+    adotado = f"{prefixo}adotado"
+    alheio = f"{prefixo}alheio"
+    ids = publicos + [adotado, alheio]
+    batch = projeto.db.batch()
+    for id_animal in ids:
+        batch.set(colecao.document(id_animal), {
+            "nome": "Animal sintético", "especie": "Gato",
+            "anuncianteId": outro if id_animal == alheio else tutor,
+            "adotado": id_animal == adotado,
+            "criadoEm": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        })
+    batch.commit()
+    host = os.environ["FIRESTORE_EMULATOR_HOST"]
+    raiz = f"projects/{projeto.projeto}/databases/(default)/documents"
+    url = f"http://{host}/v1/{raiz}:runQuery"
+
+    def consultar_firestore(proprios=False, cursor=None, headers=None):
+        filtros = [{"fieldFilter": {
+            "field": {"fieldPath": "anuncianteId"}, "op": "EQUAL",
+            "value": {"stringValue": tutor},
+        }}]
+        if not proprios:
+            filtros.append({"fieldFilter": {
+                "field": {"fieldPath": "adotado"}, "op": "EQUAL",
+                "value": {"booleanValue": False},
+            }})
+        consulta = {
+            "from": [{"collectionId": "animais"}],
+            "where": filtros[0] if proprios else {
+                "compositeFilter": {"op": "AND", "filters": filtros}},
+        }
+        if not proprios:
+            consulta.update({
+                "orderBy": [{"field": {"fieldPath": "__name__"}, "direction": "ASCENDING"}],
+                "limit": 26,
+            })
+            if cursor:
+                consulta["startAt"] = {"before": False, "values": [
+                    {"referenceValue": f"{raiz}/animais/{cursor}"}]}
+        return httpx.post(url, headers=headers or {}, json={"structuredQuery": consulta}, timeout=10)
+
+    def ids_firestore(resposta):
+        assert resposta.status_code == 200, resposta.text
+        return [item["document"]["name"].rsplit("/", 1)[-1]
+                for item in resposta.json() if "document" in item]
+
+    try:
+        with TestClient(app, raise_server_exceptions=False) as cliente:
+            primeira = cliente.get("/animais", params={"anunciante": tutor})
+            assert primeira.status_code == 200, primeira.text
+            pagina = primeira.json()
+            fs_primeira = ids_firestore(consultar_firestore(headers=h_outro))
+            assert len(fs_primeira) == 26
+            assert [p["id"] for p in pagina["itens"]] == fs_primeira[:25] == publicos[:25]
+            assert pagina["proximo"] == fs_primeira[24]
+            segunda = cliente.get("/animais", params={"anunciante": tutor, "cursor": pagina["proximo"]})
+            assert segunda.status_code == 200, segunda.text
+            fs_segunda = ids_firestore(consultar_firestore(cursor=pagina["proximo"], headers=h_outro))
+            assert [p["id"] for p in segunda.json()["itens"]] == fs_segunda == publicos[25:]
+            assert segunda.json()["proximo"] is None
+            assert cliente.get("/animais", params={"anunciante": tutor, "cursor": alheio}).status_code == 400
+
+            fs_proprios = ids_firestore(consultar_firestore(proprios=True, headers=h_tutor))
+            meus_ids = []
+            cursor = None
+            for _ in range(3):
+                meus = cliente.get("/meus-animais", headers=h_tutor,
+                                   params={"cursor": cursor} if cursor else {})
+                assert meus.status_code == 200, meus.text
+                meus_ids.extend(p["id"] for p in meus.json()["itens"])
+                cursor = meus.json()["proximo"]
+                if cursor is None:
+                    break
+            assert cursor is None
+            assert sorted(meus_ids) == sorted(fs_proprios) == sorted(publicos + [adotado])
+            assert consultar_firestore(proprios=True, headers=h_outro).status_code == 403
+            assert consultar_firestore(proprios=True).status_code in (401, 403)
+            assert cliente.get("/meus-animais").status_code == 401
+            outros = cliente.get("/meus-animais", headers=h_outro)
+            assert outros.status_code == 200, outros.text
+            assert [p["id"] for p in outros.json()["itens"]] == [alheio]
+            assert cliente.get(f"/animais/{adotado}").status_code == 404
+    finally:
+        limpeza = projeto.db.batch()
+        for id_animal in ids:
+            limpeza.delete(colecao.document(id_animal))
+        limpeza.delete(projeto.db.collection("usuarios").document(tutor))
+        limpeza.delete(projeto.db.collection("usuarios").document(outro))
+        limpeza.commit()
+        auth.delete_user(tutor, app=projeto.app)
+        auth.delete_user(outro, app=projeto.app)

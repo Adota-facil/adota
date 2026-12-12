@@ -1,6 +1,6 @@
+import 'package:adota_facil/models/repositories/auth_contract.dart';
 import 'package:adota_facil/controllers/auth_controller.dart';
 import 'package:adota_facil/view/pages/login_view.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +14,7 @@ class _AuthRecuperacao extends FakeAuthRepository {
   @override
   Future<void> recuperarSenha({required String email}) async {
     emails.add(email);
-    if (falha != null) throw FirebaseAuthException(code: falha!);
+    if (falha != null) throw FalhaAutenticacao(code: falha!);
   }
 }
 

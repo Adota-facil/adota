@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 
 class MeusAnunciosController extends ChangeNotifier {
   final AuthController _authController;
-  final AnimalRepository _animalRepository;
+  final AnunciosPropriosReader _anunciosProprios;
+  final AnimalWriter _animalRepository;
 
-  MeusAnunciosController(this._authController, this._animalRepository) {
+  MeusAnunciosController(this._authController, AnimalRepository repositorio)
+    : _anunciosProprios = repositorio, _animalRepository = repositorio {
     _authController.addListener(_aoMudarAuth);
     carregar();
   }
@@ -38,7 +40,7 @@ class MeusAnunciosController extends ChangeNotifier {
     _carregando = true;
     notifyListeners();
     try {
-      _pets = await _animalRepository.buscarPorAnunciante(uid);
+      _pets = await _anunciosProprios.buscarPorAnunciante(uid);
       _erro = null;
     } catch (e) {
       _erro = 'Não foi possível carregar seus anúncios.';
