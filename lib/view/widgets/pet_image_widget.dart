@@ -60,14 +60,8 @@ class PetImageWidget extends StatelessWidget {
         fit: fit,
         cacheWidth: cacheWidth,
         errorBuilder: (context, error, stackTrace) => _placeholder(),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return SizedBox(
-            width: width,
-            height: height,
-            child: const Center(child: CircularProgressIndicator()),
-          );
-        },
+        frameBuilder: (context, child, frame, sincronica) =>
+            sincronica || frame != null ? child : _placeholder(),
       );
     }
 

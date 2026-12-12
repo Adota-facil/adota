@@ -4,6 +4,7 @@ import 'package:adota_facil/controllers/notificacao_controller.dart';
 import 'package:adota_facil/firebase_options.dart';
 import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
+import 'package:adota_facil/models/repositories/pesquisa_animal_repository.dart';
 import 'package:adota_facil/models/repositories/auth_repository.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/services/adota_ambiente.dart';
@@ -45,13 +46,14 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   final AnimalRepository? animais;
+  final PesquisaAnimalRepository? pesquisa;
   final bool ativarAberturaPush;
   final AuthRepository? autenticacao;
   final UsuarioRepository? usuarios;
   final AnalyticsService? analytics;
   final EstrategiaArmazenamentoFoto? armazenamento;
 
-  const MyApp({super.key, this.animais, this.autenticacao, this.usuarios, this.analytics, this.armazenamento, this.ativarAberturaPush = false});
+  const MyApp({super.key, this.animais, this.pesquisa, this.autenticacao, this.usuarios, this.analytics, this.armazenamento, this.ativarAberturaPush = false});
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +82,8 @@ class MyApp extends StatelessWidget {
         title: 'Adota Fácil',
         debugShowCheckedModeBanner: false,
         home: ativarAberturaPush
-            ? NotificacaoPushListener(repositorio: animais, child: const BasePageView())
-            : const BasePageView(),
+            ? NotificacaoPushListener(repositorio: animais, child: BasePageView(pesquisa: pesquisa))
+            : BasePageView(pesquisa: pesquisa),
       ),
     );
   }
