@@ -1,7 +1,7 @@
 name: Validacao Adota Facil
 on:
   push:
-    branches: ['feature/refatoracao-dashboard', 'feature/acabamento-homologacao', 'feature/dashboard-compacto', 'fix/fotos-catalogo', 'feature/perfil-chat-adocao', 'feature/adequacao-solid', 'feature/adequacao-solid-v2', 'feature/finalizacao-funcionalidades', 'main']
+    branches: ['feature/refatoracao-dashboard', 'feature/acabamento-homologacao', 'feature/dashboard-compacto', 'fix/fotos-catalogo', 'feature/perfil-chat-adocao', 'feature/adequacao-solid', 'feature/adequacao-solid-v2', 'feature/gestao-assistida-admin', 'feature/finalizacao-funcionalidades', 'main']
   workflow_dispatch:
 permissions:
   contents: read

@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
+from firebase_admin import firestore
 
 from .chat import Chat
 from .avaliacoes import listar_avaliacoes
@@ -288,6 +289,63 @@ def remover_conta(pessoa=Depends(token), repo=Depends(repositorio), fotos=Depend
         raise ErroAdota(401, "Confirme sua identidade novamente.")
     excluir_conta(repo, fotos, projeto, pessoa["uid"])
     return {"status": "ok"}
+
+
+from .gestao_assistida import (CriarPerfil, EditarPerfil, CriarPet, EditarPet,
+    consultar_perfil, editar_perfil, criar_perfil, consultar_pet, salvar_pet, tutor_ativo)
+
+
+@app.get("/admin/usuarios/{uid}/perfil")
+def perfil_admin(uid: IdRota, _=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    return consultar_perfil(repo, projeto, uid)
+
+
+@app.patch("/admin/usuarios/{uid}/perfil")
+def corrigir_perfil(uid: IdRota, dados: EditarPerfil, operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    editar_perfil(repo, projeto, operador["uid"], uid, dados)
+    return {"status": "ok"}
+
+
+@app.post("/admin/usuarios/cadastrar")
+def cadastrar_perfil(dados: CriarPerfil, operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    return criar_perfil(repo, projeto, operador["uid"], dados)
+
+
+@app.get("/admin/animais/{id_animal}/detalhes")
+def detalhe_admin(id_animal: IdRota, _=Depends(administrador), repo=Depends(repositorio)):
+    return consultar_pet(repo, id_animal)
+
+
+@app.put("/admin/animais/{id_animal}/editar")
+def editar_pet_admin(id_animal: IdRota, dados: EditarPet, operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    return salvar_pet(repo, projeto, operador["uid"], id_animal, dados)
+
+
+@app.post("/admin/animais/cadastrar")
+def cadastrar_pet_admin(dados: CriarPet, tarefas: BackgroundTasks, operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    resultado = salvar_pet(repo, projeto, operador["uid"], dados.id, dados, tutor=dados.tutor)
+    tarefas.add_task(notificar_novo_animal, projeto, dados.id)
+    return resultado
+
+
+@app.post("/admin/animais/fotos")
+async def foto_admin(request: Request, animal: Annotated[Identificador, Query()], tutor: Annotated[Identificador, Query()],
+                     autorizado: Annotated[bool, Query()],
+                     operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase), fotos=Depends(midias)):
+    if not autorizado:
+        raise ErroAdota(400, "Confirme autorização do tutor.")
+    tutor_ativo(repo, projeto, tutor)
+    dados = bytearray()
+    async for parte in request.stream():
+        if len(dados) + len(parte) > LIMITE_FOTO:
+            raise ErroAdota(413, "A foto deve ter até 5 MB.")
+        dados.extend(parte)
+    origem = os.environ.get("ADOTA_DEMO_MEDIA_URL", "http://10.0.2.2:8000").rstrip("/")
+    resultado = await run_in_threadpool(fotos.enviar, tutor, animal, bytes(dados), origem)
+    repo.db.collection("auditoriaAdmin").document().create({"acao": "enviar_foto_assistida",
+        "adminId": operador["uid"], "alvoId": animal, "motivo": "Envio de foto assistido autorizado",
+        "status": "concluido", "criadoEm": firestore.SERVER_TIMESTAMP})
+    return resultado
 
 
 from .documentacao import configurar_documentacao
