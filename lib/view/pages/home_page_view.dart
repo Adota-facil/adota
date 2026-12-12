@@ -24,7 +24,7 @@ class HomePageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<HomeController>();
+    final controller = context.read<HomeController>();
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -156,7 +156,7 @@ class HomePageView extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: _ListaDePets(controller: controller),
+              child: Consumer<HomeController>(builder: (_, atual, _) => _ListaDePets(controller: atual)),
             ),
             Padding(
               padding: const EdgeInsets.only(left: 20, top: 20, right: 20),
@@ -192,7 +192,7 @@ class HomePageView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
             ),
-            const SizedBox(height: 150),
+            const SizedBox(height: 16),
           ],
         ),
       ),

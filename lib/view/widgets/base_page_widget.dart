@@ -1,5 +1,6 @@
 import 'package:adota_facil/view/pages/cadastro_pet_view.dart';
 import 'package:adota_facil/controllers/home_controller.dart';
+import 'package:adota_facil/models/repositories/pesquisa_animal_repository.dart';
 import 'package:provider/provider.dart';
 import 'package:adota_facil/view/pages/config_view.dart';
 import 'package:adota_facil/view/pages/home_page_view.dart';
@@ -12,7 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:adota_facil/services/cache_catalogo.dart';
 
 class BasePageView extends StatefulWidget {
-  const BasePageView({super.key});
+  final PesquisaAnimalRepository? pesquisa;
+  const BasePageView({super.key, this.pesquisa});
 
   @override
   State<BasePageView> createState() => _BasePageViewState();
@@ -23,7 +25,7 @@ class _BasePageViewState extends State<BasePageView> {
 
   int _currentIndex = 0;
   int _versaoPaginaPets = 0;
-  DateTime? _ultimaAtualizacaoInicio;
+  DateTime _ultimaAtualizacaoInicio = DateTime.now();
   bool _mudancaNavAgendada = false;
   int _versaoPaginaAnunciarPet = 0;
   String? _categoriaPesquisaInicial;
@@ -40,6 +42,7 @@ class _BasePageViewState extends State<BasePageView> {
   ];
 
   void _onPageChanged(int index) {
+    if (!mounted || index == _currentIndex) return;
     final saiuDaPaginaDeAnunciarPet = _currentIndex == 2 && index != 2;
 
     setState(() {
@@ -54,8 +57,7 @@ class _BasePageViewState extends State<BasePageView> {
     if (index == 0) {
       final home = context.read<HomeController>();
       final agora = DateTime.now();
-      if (!home.carregando && (home.animais.isEmpty || _ultimaAtualizacaoInicio == null ||
-          agora.difference(_ultimaAtualizacaoInicio!) >= const Duration(minutes: 2))) {
+      if (!home.carregando && agora.difference(_ultimaAtualizacaoInicio) >= const Duration(minutes: 2)) {
         _ultimaAtualizacaoInicio = agora;
         home.carregarAnimais();
       }
@@ -67,6 +69,7 @@ class _BasePageViewState extends State<BasePageView> {
     FocusManager.instance.primaryFocus?.unfocus();
     if ((index - _currentIndex).abs() > 1) {
       _pageController.jumpToPage(index);
+      _onPageChanged(index);
       return;
     }
     _pageController.animateToPage(
@@ -86,10 +89,20 @@ class _BasePageViewState extends State<BasePageView> {
   }
 
   bool _aoRolar(ScrollNotification notification) {
-    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification.metrics.axis == Axis.horizontal) {
+      if (notification.depth == 0 && notification is ScrollEndNotification) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_pageController.hasClients || _pageController.position.isScrollingNotifier.value) return;
+          final pagina = _pageController.page?.round();
+          if (pagina != null) _onPageChanged(pagina);
+        });
+      }
+      return false;
+    }
 
     if (notification is ScrollUpdateNotification) {
       final delta = notification.scrollDelta ?? 0;
+      if (delta * _deltaAcumulado < 0) _deltaAcumulado = 0;
       _deltaAcumulado += delta;
 
       if (_deltaAcumulado > _limiarParaAlternar && _mostrarNav) {
@@ -143,61 +156,51 @@ class _BasePageViewState extends State<BasePageView> {
       body: SafeArea(
         top: false,
         child: NotificationListener<ScrollNotification>(
-        onNotification: _aoRolar,
-        child: Stack(
-          children: [
-            PageView(
-              controller: _pageController,
-              onPageChanged: _onPageChanged,
-              children: [
-                HomePageView(
-                  onAdoteAgora: () {
-                    setState(() { _categoriaPesquisaInicial = null; _versaoPaginaPets++; });
-                    _onBottomNavTap(1);
-                  },
-                  onAnunciarPet: () => _onBottomNavTap(2),
-                  onCategoriaSelecionada: (categoria) {
-                    setState(() { _categoriaPesquisaInicial = categoria; _versaoPaginaPets++; });
-                    _onBottomNavTap(1);
-                  },
-                ),
-                _PaginaPreservada(
-                  child: SearchPageView(
-                    key: ValueKey(_versaoPaginaPets),
-                    categoriaInicial: _categoriaPesquisaInicial,
-                    mostrarNavegacao: _mostrarNav,
-                  ),
-                ),
-                CadastroPetView(
-                  key: ValueKey(_versaoPaginaAnunciarPet),
-                ),
-                const _PaginaPreservada(child: PerfilUsuarioView()),
-                const _PaginaPreservada(child: ConfigView()),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: !_mostrarNav,
-                child: ExcludeSemantics(
-                  excluding: !_mostrarNav,
-                  child: AnimatedSlide(
-                    offset: _mostrarNav ? Offset.zero : const Offset(0, 1),
-                    duration: const Duration(milliseconds: 320),
-                    curve: Curves.easeOutCubic,
-                    child: CustomBottomNav(
-                      currentIndex: _currentIndex,
-                      onTap: _onBottomNavTap,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          onNotification: _aoRolar,
+          child: PageView(
+            controller: _pageController,
+            children: [
+              _PaginaPreservada(child: HomePageView(
+                onAdoteAgora: () {
+                  setState(() { _categoriaPesquisaInicial = null; _versaoPaginaPets++; });
+                  _onBottomNavTap(1);
+                },
+                onAnunciarPet: () => _onBottomNavTap(2),
+                onCategoriaSelecionada: (categoria) {
+                  setState(() { _categoriaPesquisaInicial = categoria; _versaoPaginaPets++; });
+                  _onBottomNavTap(1);
+                },
+              )),
+              _PaginaPreservada(child: SearchPageView(
+                key: ValueKey(_versaoPaginaPets),
+                categoriaInicial: _categoriaPesquisaInicial,
+                ativa: _currentIndex == 1,
+                repositorio: widget.pesquisa,
+              )),
+              CadastroPetView(key: ValueKey(_versaoPaginaAnunciarPet)),
+              const _PaginaPreservada(child: PerfilUsuarioView()),
+              const _PaginaPreservada(child: ConfigView()),
+            ],
+          ),
         ),
       ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: IgnorePointer(
+          ignoring: !_mostrarNav,
+          child: ExcludeSemantics(
+            excluding: !_mostrarNav,
+            child: ClipRect(
+              child: AnimatedAlign(
+                alignment: Alignment.topCenter,
+                heightFactor: _mostrarNav ? 1 : 0,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                child: CustomBottomNav(currentIndex: _currentIndex, onTap: _onBottomNavTap),
+              ),
+            ),
+          ),
+        ),
       ),
       ),
     );
