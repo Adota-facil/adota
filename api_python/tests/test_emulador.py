@@ -376,3 +376,51 @@ def test_contrato_catalogo_firestore_api_com_paginacao():
         limpeza.commit()
         auth.delete_user(tutor, app=projeto.app)
         auth.delete_user(outro, app=projeto.app)
+
+
+def test_avaliacoes_publicas_e_denuncias_bilaterais(monkeypatch):
+    projeto = firebase()
+    assert projeto.demo
+    monkeypatch.setenv("ADOTA_CHAT_KEY_V1", base64.b64encode(os.urandom(32)).decode())
+    tutor, ht = entrar({"nome": "Tutor teste", "tipo": "anunciante"})
+    adotante, ha = entrar({"nome": "Adotante teste", "tipo": "adotante"})
+    terceiro, hx = entrar({"nome": "Terceiro teste", "tipo": "adotante"}, admin=True)
+    pet = uuid4().hex
+    db = projeto.db
+    db.collection("animais").document(pet).set({"nome": "Pet teste", "anuncianteId": tutor, "adotado": False})
+    prefixo = uuid4().hex
+    for i in range(21):
+        db.collection("avaliacoes").document(f"{prefixo}{i:02d}").set({
+            "anuncianteId": tutor, "avaliadorId": adotante, "nota": 4,
+            "comentario": f"Comentário {i}", "campoPrivado": "não publicar"})
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        r = cliente.get(f"/anunciantes/{tutor}/avaliacoes")
+        assert r.status_code == 200, r.text
+        dados = r.json()
+        assert len(dados["itens"]) == 20 and dados["proximo"]
+        assert all(set(x) == {"id", "nota", "comentario", "criadoEm"} for x in dados["itens"])
+        pagina = cliente.get(f"/anunciantes/{tutor}/avaliacoes", params={"cursor": dados["proximo"]})
+        assert pagina.status_code == 200, pagina.text
+        assert len(pagina.json()["itens"]) == 1 and pagina.json()["proximo"] is None
+        assert cliente.get(f"/anunciantes/{adotante}/avaliacoes", params={"cursor": dados["proximo"]}).status_code == 400
+        abertura = cliente.post("/conversas", headers=ha, json={"petId": pet})
+        assert abertura.status_code == 200, abertura.text
+        conversa = abertura.json()["id"]
+        rota = f"/conversas/{conversa}/denunciar"
+        assert cliente.post(rota, json={"motivo": "Teste denúncia"}).status_code == 401
+        assert cliente.post(rota, headers=hx, json={"motivo": "Teste denúncia"}).status_code == 404
+        assert cliente.post(rota, headers=ht, json={"motivo": "abc"}).status_code == 422
+        assert cliente.post(rota, headers=ht, json={"motivo": "Teste denúncia", "usuarioDenunciadoId": terceiro}).status_code == 422
+        for sessao in (ht, ha):
+            resultado = cliente.post(rota, headers=sessao, json={"motivo": "Teste denúncia"})
+            assert resultado.status_code == 200, resultado.text
+            assert cliente.post(rota, headers=sessao, json={"motivo": "Teste denúncia"}).status_code == 409
+        registros = cliente.get("/admin/denuncias", headers=hx)
+        assert registros.status_code == 200, registros.text
+        itens = [x for x in registros.json()["itens"] if x.get("animalId") == pet]
+        assert {x["usuarioDenunciadoId"] for x in itens} == {tutor, adotante}
+        assert {x["perfilDenunciado"] for x in itens} == {"anunciante", "adotante"}
+        assert all("texto" not in x and "conversaId" not in x and "autorId" not in x for x in itens)
+        assert cliente.get(f"/conversas/{conversa}/mensagens", headers=hx).status_code == 404
+        assert cliente.post(f"/admin/denuncias/{itens[0]['id']}/resolver", headers=hx,
+                            json={"motivo": "Análise teste"}).status_code == 200

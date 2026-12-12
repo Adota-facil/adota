@@ -13,6 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 
 from .chat import Chat
+from .avaliacoes import listar_avaliacoes
 from .infra import Firebase
 from .media import LIMITE_FOTO, Fotos, verificar_cloudinary
 from .notificacoes import notificar_novo_animal
@@ -196,6 +197,17 @@ def listar_mensagens(conversa: IdRota, cursor: Annotated[Identificador | None, Q
 def enviar_mensagem(conversa: IdRota, dados: EnviarMensagem,
                      pessoa=Depends(usuario), repo=Depends(repositorio)):
     return Chat(repo.db).enviar(pessoa["uid"], conversa, dados.id, dados.texto)
+
+
+@app.get("/anunciantes/{uid}/avaliacoes")
+def avaliacoes_anunciante(uid: IdRota, cursor: Annotated[Identificador | None, Query()] = None,
+                          repo=Depends(repositorio)):
+    return listar_avaliacoes(repo.db, uid, cursor)
+
+
+@app.post("/conversas/{conversa}/denunciar")
+def denunciar_conversa(conversa: IdRota, dados: Motivo, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return Chat(repo.db).denunciar(pessoa["uid"], conversa, dados.motivo)
 
 
 @app.get("/dashboard/resumo")
