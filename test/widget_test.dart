@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_controller_foto_test.dart' show FakeUsuarioRepository;
 import 'package:adota_facil/models/repositories/auth_repository.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthVisitante implements AuthRepository {
   @override
@@ -20,7 +19,7 @@ class AuthVisitante implements AuthRepository {
   @override
   Future<String> login({required String email,required String senha}) async => throw UnsupportedError('Teste visitante');
   @override
-  Future<UserCredential> loginComGoogle() async => throw UnsupportedError('Teste visitante');
+  Future<UsuarioAutenticado?> loginComGoogle() async => throw UnsupportedError('Teste visitante');
   @override
   Future<void> alterarSenha({required String senhaAtual,required String novaSenha}) async {}
   @override

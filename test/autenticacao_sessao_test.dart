@@ -1,5 +1,5 @@
+import 'package:adota_facil/models/repositories/auth_contract.dart';
 import 'package:adota_facil/controllers/auth_controller.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'auth_controller_foto_test.dart' show FakeAuthRepository, FakeUsuarioRepository;
@@ -13,13 +13,13 @@ class _SessaoFake extends FakeAuthRepository {
 
   @override
   Future<String> cadastrar({required String email, required String senha}) async {
-    if (falha != null) throw FirebaseAuthException(code: falha!);
+    if (falha != null) throw FalhaAutenticacao(code: falha!);
     return _uid = 'uid-123';
   }
 
   @override
   Future<String> login({required String email, required String senha}) async {
-    if (falha != null) throw FirebaseAuthException(code: falha!);
+    if (falha != null) throw FalhaAutenticacao(code: falha!);
     return _uid = 'uid-123';
   }
 

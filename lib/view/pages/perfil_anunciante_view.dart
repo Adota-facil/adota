@@ -1,5 +1,7 @@
 import 'package:adota_facil/models/pet_model.dart';
 import 'package:adota_facil/services/adota_api_service.dart';
+import 'package:adota_facil/models/repositories/animal_repository.dart';
+import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/view/widgets/pet_card_widget.dart';
 import 'package:flutter/material.dart';
 
@@ -9,10 +11,11 @@ class PerfilAnuncianteView extends StatefulWidget {
   final int quantidadeAvaliacoes;
   final double mediaAvaliacao;
   final AdotaApiService api;
+  final AnunciosPublicosReader? repositorio;
 
   const PerfilAnuncianteView({super.key, required this.pet, required this.nome,
     required this.quantidadeAvaliacoes, required this.mediaAvaliacao,
-    this.api = const AdotaApiService()});
+    this.api = const AdotaApiService(), this.repositorio});
 
   @override
   State<PerfilAnuncianteView> createState() => _PerfilAnuncianteViewState();
@@ -20,7 +23,8 @@ class PerfilAnuncianteView extends StatefulWidget {
 
 class _PerfilAnuncianteViewState extends State<PerfilAnuncianteView> {
   final _animais = <PetModel>[];
-  String? _cursor;
+  Object? _cursor;
+  late final AnunciosPublicosReader _repositorio = widget.repositorio ?? AnimalApiRepository(api: widget.api);
   bool _mais = true, _carregando = false;
   String? _erro;
 
@@ -34,20 +38,15 @@ class _PerfilAnuncianteViewState extends State<PerfilAnuncianteView> {
     if (_carregando || (!_mais && !reiniciar)) return;
     setState(() { _carregando = true; _erro = null; });
     try {
-      final dados = await widget.api.solicitar('/animais', autenticado: false, filtros: {
-        'anunciante': widget.pet.anuncianteId,
-        if (!reiniciar && _cursor != null) 'cursor': _cursor!,
-      });
-      final itens = (dados['itens'] as List).map((e) => PetModel.fromJson(
-        Map<String, dynamic>.from(e as Map))).where((p) =>
-          p.anuncianteId == widget.pet.anuncianteId && !p.adotado);
+      final pagina = await _repositorio.buscarPublicosPorAnunciante(widget.pet.anuncianteId, cursor: reiniciar ? null : _cursor);
+      final itens = pagina.animais;
       if (!mounted) return;
       setState(() {
         if (reiniciar) _animais.clear();
         final ids = _animais.map((p) => p.id).toSet();
         _animais.addAll(itens.where((p) => ids.add(p.id)));
-        _cursor = dados['proximo'] as String?;
-        _mais = _cursor != null;
+        _cursor = pagina.cursor;
+        _mais = pagina.temMais;
       });
     } catch (_) {
       if (mounted) setState(() => _erro = 'Não foi possível carregar os anúncios.');

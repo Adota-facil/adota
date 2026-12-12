@@ -9,7 +9,6 @@ import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/models/usuario_model.dart';
 import 'package:adota_facil/services/armazenamento_base64.dart';
 import 'package:adota_facil/services/estrategia_armazenamento_foto.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeAuthRepository implements AuthRepository {
@@ -28,7 +27,7 @@ class FakeAuthRepository implements AuthRepository {
       'uid-123';
 
   @override
-  Future<UserCredential> loginComGoogle() async {
+  Future<UsuarioAutenticado?> loginComGoogle() async {
     throw UnimplementedError();
   }
 

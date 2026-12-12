@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:adota_facil/models/repositories/edicao_perfil_repository.dart';
 
-import 'package:adota_facil/models/repositories/auth_repository.dart';
+import 'package:adota_facil/models/repositories/auth_contract.dart';
 import 'package:adota_facil/models/repositories/usuario_repository.dart';
 import 'package:adota_facil/models/usuario_model.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class AuthController extends ChangeNotifier {
@@ -93,8 +92,7 @@ class AuthController extends ChangeNotifier {
   }) async {
     _setCarregando(true);
     try {
-      final credencial = await _authRepository.loginComGoogle();
-      final usuario = credencial.user;
+      final usuario = await _authRepository.loginComGoogle();
       if (usuario == null) return false;
 
       final perfilExistente = await _usuarioRepository.buscarPorId(usuario.uid);
@@ -136,7 +134,7 @@ class AuthController extends ChangeNotifier {
       await _authRepository.recuperarSenha(email: endereco);
       _erro = null;
       return true;
-    } on FirebaseAuthException catch (e) {
+    } on FalhaAutenticacao catch (e) {
       if (e.code == 'user-not-found' || e.code == 'user-disabled') {
         _erro = null;
         return true;
@@ -202,7 +200,7 @@ class AuthController extends ChangeNotifier {
     if (e is ArgumentError && e.message is String) {
       return e.message as String;
     }
-    if (e is FirebaseAuthException) {
+    if (e is FalhaAutenticacao) {
       switch (e.code) {
         case 'email-already-in-use':
           return 'Esse e-mail já está cadastrado.';

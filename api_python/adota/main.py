@@ -310,8 +310,10 @@ def editar_pet_admin(id_animal: IdRota, dados: EditarPet, operador=Depends(admin
 
 
 @app.post("/admin/animais/cadastrar")
-def cadastrar_pet_admin(dados: CriarPet, operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
-    return salvar_pet(repo, projeto, operador["uid"], dados.id, dados, tutor=dados.tutor)
+def cadastrar_pet_admin(dados: CriarPet, tarefas: BackgroundTasks, operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    resultado = salvar_pet(repo, projeto, operador["uid"], dados.id, dados, tutor=dados.tutor)
+    tarefas.add_task(notificar_novo_animal, projeto, dados.id)
+    return resultado
 
 
 @app.post("/admin/animais/fotos")
