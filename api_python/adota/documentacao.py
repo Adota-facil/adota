@@ -32,6 +32,8 @@ ROTAS = {
     ("get", "/conversas"): ("Chat", "Listar minhas conversas", "Apenas conversas das quais a conta participa; sem conteúdo textual na listagem.", PAGINA),
     ("get", "/conversas/{conversa}/mensagens"): ("Chat", "Consultar mensagens", "Apenas participantes. Paginação por cursor ou consulta incremental por depois. O servidor decifra o conteúdo autorizado.", PAGINA),
     ("post", "/conversas/{conversa}/mensagens"): ("Chat", "Enviar mensagem", "Apenas participante ativo. O ID do cliente possui 32 caracteres hexadecimais e permite repetição segura da mesma solicitação.", OK),
+    ("get", "/anunciantes/{uid}/avaliacoes"): ("Animais", "Consultar avaliações do anunciante", "Público. Lista paginada de notas e comentários, sem identidade dos avaliadores.", PAGINA),
+    ("post", "/conversas/{conversa}/denunciar"): ("Chat", "Denunciar outro participante", "Apenas participante ativo. O servidor determina o alvo; uma denúncia por autor e conversa. Não inclui mensagens nem concede acesso ao chat ao administrador.", OK),
     ("get", "/dashboard/resumo"): ("Dashboard", "Consultar indicadores", "Exige admin=true. Filtros de datas, espécie e localização. Totais de usuários e solicitações são globais; transições não são filtradas por localização. Indicadores de animais usam a data de cadastro.", {"totalAnimais": 12, "adotados": 4, "disponiveis": 8, "taxaAdocao": 33.3}),
     ("get", "/admin/{grupo}"): ("Administração", "Listar registros administrativos", "Exige admin=true. Grupos: usuarios, animais, arquivados, denuncias, auditoria. Paginação por cursor. Usuários incluem tipoAnunciante e status administrativo, sem dados privados de contato. Arquivados são consultados separadamente.", PAGINA),
     ("post", "/admin/usuarios/{uid}/{acao}"): ("Administração", "Bloquear ou desbloquear usuário", "Exige administrador e justificativa. Não permite auto-bloqueio ou moderação de outro administrador.", OK),
@@ -40,6 +42,14 @@ ROTAS = {
     ("post", "/fotos"): ("Fotografias", "Enviar foto", "Corpo binário JPEG, PNG ou WebP; máximo de 5 MB. Informe o animal na query.", {"id": "0123456789abcdef0123456789abcdef", "url": "https://example.invalid/foto.jpg"}),
     ("delete", "/fotos/{id_foto}"): ("Fotografias", "Descartar foto não utilizada", "Apenas titular; não remove fotos em uso.", OK),
     ("post", "/contas/excluir"): ("Contas", "Excluir a própria conta", "Operação irreversível. Exige autenticação recente (até cinco minutos). Não execute em contas reais durante testes.", OK),
+    ("get", "/admin/usuarios/{uid}/perfil"): ("Administração", "Consultar perfil para suporte", "Exige admin; campos editáveis de conta comum, sem senha ou claims.", {}),
+    ("patch", "/admin/usuarios/{uid}/perfil"): ("Administração", "Corrigir perfil", "Exige admin e justificativa. Não altera e-mail, senha ou permissões. Registra auditoria.", OK),
+    ("post", "/admin/usuarios/cadastrar"): ("Administração", "Cadastrar usuário assistido", "Exige admin, consentimento e permissão Auth de criação. O titular define a senha por recuperação de e-mail.", OK),
+    ("get", "/admin/animais/{id_animal}/detalhes"): ("Administração", "Consultar anúncio para correção", "Inclui anúncios adotados.", ANIMAL),
+    ("put", "/admin/animais/{id_animal}/editar"): ("Administração", "Corrigir anúncio", "Exige admin e justificativa; preserva tutor e estado da adoção.", OK),
+    ("post", "/admin/animais/cadastrar"): ("Administração", "Cadastrar anúncio assistido", "Exige tutor anunciante ativo, autorização e justificativa.", OK),
+    ("post", "/admin/animais/fotos"): ("Fotografias", "Enviar foto assistida", "Exige admin, tutor ativo, autorização e justificativa; valida mídia e titularidade.", OK),
+
 }
 
 ERROS = {
@@ -102,7 +112,7 @@ def configurar_documentacao(app):
                 codigos.add("404")
             if metodo != "get":
                 codigos.add("409")
-            if caminho == "/fotos":
+            if caminho in ("/fotos", "/admin/animais/fotos"):
                 codigos.update(("413", "415", "502"))
                 operacao["requestBody"] = {"required": True, "content": {
                     "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}

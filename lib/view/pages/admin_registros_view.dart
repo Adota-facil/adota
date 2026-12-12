@@ -50,7 +50,7 @@ class _AdminRegistrosViewState extends State<AdminRegistrosView> {
   }
 
   Widget _registro(Map<String,dynamic> item) {
-    final titulo = item['nome'] ?? item['acao'] ?? 'Denúncia ${item['animalId']}';
+    final titulo = item['nome'] ?? item['acao'] ?? (item['tipo'] == 'usuario' ? 'Denúncia de usuário (${item['perfilDenunciado']})' : 'Denúncia ${item['animalId']}');
     final campos = item.entries.where((e) => !['nome','id'].contains(e.key)).map((e) => '${e.key}: ${e.value ?? "-"}').join('\n');
     final acao = widget.colecao == 'animais' ? 'arquivar' : widget.colecao == 'denuncias' && item['status'] == 'pendente' ? 'resolver' : widget.colecao == 'usuarios' && item['administrador'] != true && item['contaInexistente'] != true ? (item['bloqueado'] == true ? 'desbloquear' : 'bloquear') : null;
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
