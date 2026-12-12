@@ -135,6 +135,34 @@ class Chat:
 
         return executar(db.transaction())
 
+    def denunciar(self, uid, conversa, motivo):
+        motivo = motivo.strip()
+        if not 5 <= len(motivo) <= 500:
+            raise ErroAdota(422, "Informe um motivo de 5 a 500 caracteres.")
+        db = self.db
+        ref = db.collection(COLECAO).document(validar_id(conversa))
+        denuncia_id = hashlib.sha256(json.dumps(["denuncia", conversa, uid], separators=(",", ":")).encode()).hexdigest()
+        denuncia = db.collection("denuncias").document(denuncia_id)
+
+        @firestore.transactional
+        def executar(t):
+            _perfil_ativo(db, uid, t)
+            dados = _participante(ref, uid, t)
+            outro = next((p for p in dados["participantes"] if p != uid), None)
+            if not outro or outro not in (dados.get("tutorId"), dados.get("adotanteId")):
+                raise ErroAdota(404, "Conversa indisponível.")
+            atual = denuncia.get(transaction=t).to_dict()
+            if atual:
+                raise ErroAdota(409, "Esta conversa já foi denunciada por você.")
+            t.create(denuncia, {"tipo": "usuario", "animalId": dados["petId"],
+                               "usuarioDenunciadoId": outro, "autorId": uid,
+                               "perfilDenunciado": "anunciante" if outro == dados["tutorId"] else "adotante",
+                               "motivo": motivo, "status": "pendente",
+                               "criadoEm": firestore.SERVER_TIMESTAMP})
+            return {"status": "ok"}
+
+        return executar(db.transaction())
+
     def listar(self, uid, cursor=None):
         _chave()
         _perfil_ativo(self.db, uid)
