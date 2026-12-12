@@ -3,6 +3,7 @@ import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:adota_facil/models/repositories/animal_repository.dart';
 import 'package:adota_facil/models/repositories/animal_api_repository.dart';
 import 'package:adota_facil/view/widgets/pet_card_widget.dart';
+import 'package:adota_facil/view/widgets/avaliacoes_anunciante_widget.dart';
 import 'package:flutter/material.dart';
 
 class PerfilAnuncianteView extends StatefulWidget {
@@ -72,6 +73,7 @@ class _PerfilAnuncianteViewState extends State<PerfilAnuncianteView> {
               Text(widget.pet.localizacao, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text('★ ${widget.mediaAvaliacao.toStringAsFixed(1)} (${widget.quantidadeAvaliacoes} avaliações)'),
+            if (widget.pet.anuncianteId.isNotEmpty) AvaliacoesAnuncianteWidget(anuncianteId: widget.pet.anuncianteId, api: widget.api),
             const SizedBox(height: 24),
             Align(alignment: Alignment.centerLeft, child: Text('Animais disponíveis para adoção',
               style: Theme.of(context).textTheme.titleMedium)),

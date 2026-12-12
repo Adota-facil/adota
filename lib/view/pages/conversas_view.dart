@@ -98,6 +98,23 @@ class _ChatAdocaoViewState extends State<ChatAdocaoView> with WidgetsBindingObse
   bool _carregando = false, _enviando = false, _inicializado = false;
   bool _ativo = true;
 
+  bool _denunciando = false;
+
+  Future<void> _denunciar() async {
+    if (_denunciando) return;
+    final motivo = await showDialog<String>(context: context, builder: (_) => const _MotivoDenunciaDialog());
+    if (!mounted || motivo == null || _denunciando) return;
+    setState(() => _denunciando = true);
+    try {
+      await widget.api.solicitar('/conversas/${Uri.encodeComponent(widget.conversaId)}/denunciar', corpo: {'motivo': motivo});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Denúncia encaminhada para análise.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is StateError ? e.message.toString() : 'Não foi possível enviar a denúncia.')));
+    } finally {
+      if (mounted) setState(() => _denunciando = false);
+    }
+  }
+
   String get _rota => '/conversas/${Uri.encodeComponent(widget.conversaId)}/mensagens';
 
   @override
@@ -189,6 +206,7 @@ class _ChatAdocaoViewState extends State<ChatAdocaoView> with WidgetsBindingObse
       Text(widget.nome, maxLines: 1, overflow: TextOverflow.ellipsis),
       Text('Sobre: ${widget.petNome}', style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
     ]), actions: [
+      IconButton(tooltip: 'Denunciar participante', onPressed: !_inicializado || _denunciando ? null : _denunciar, icon: const Icon(Icons.flag_outlined)),
       IconButton(tooltip: 'Atualizar mensagens', onPressed: _carregando ? null : () => _carregar(), icon: const Icon(Icons.refresh)),
     ]),
     body: SafeArea(top: false, child: Column(children: [
@@ -223,5 +241,30 @@ class _ChatAdocaoViewState extends State<ChatAdocaoView> with WidgetsBindingObse
           tooltip: 'Enviar mensagem', icon: const Icon(Icons.send)),
       ])),
     ])),
+  );
+}
+
+class _MotivoDenunciaDialog extends StatefulWidget {
+  const _MotivoDenunciaDialog();
+  @override
+  State<_MotivoDenunciaDialog> createState() => _MotivoDenunciaDialogState();
+}
+
+class _MotivoDenunciaDialogState extends State<_MotivoDenunciaDialog> {
+  final _motivo = TextEditingController();
+  @override
+  void dispose() { _motivo.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Denunciar participante'),
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('Informe o ocorrido. As mensagens privadas não serão anexadas automaticamente.'),
+      TextField(controller: _motivo, maxLines: 3, maxLength: 500,
+        decoration: const InputDecoration(labelText: 'Motivo da denúncia'), onChanged: (_) => setState(() {})),
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+      FilledButton(onPressed: _motivo.text.trim().length < 5 ? null : () => Navigator.pop(context, _motivo.text.trim()), child: const Text('Enviar denúncia')),
+    ],
   );
 }

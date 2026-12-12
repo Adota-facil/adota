@@ -11,7 +11,7 @@ const cols:Record<string,[string,string][]>={
  animais:[["nome","Animal"],["especie","Espécie"],["localizacao","Localização"],["adotado","Situação"],["adotadoEm","Data da adoção"]],
  adotados:[["nome","Animal"],["especie","Espécie"],["localizacao","Localização"],["adotadoEm","Data da adoção"]],
  usuarios:[["nome","Nome"],["tipo","Perfil"],["cidade","Cidade"],["estado","UF"],["bloqueado","Situação"],["administrador","Administrador"]],
- denuncias:[["animalId","Animal"],["motivo","Motivo"],["status","Situação"],["criadoEm","Data"]],
+ denuncias:[["animalId","Animal"],["tipo","Tipo"],["perfilDenunciado","Perfil denunciado"],["usuarioDenunciadoId","Usuário denunciado (ID)"],["motivo","Motivo"],["status","Situação"],["criadoEm","Data"]],
  auditoria:[["acao","Ação"],["alvoId","Registro"],["motivo","Justificativa"],["adminId","Responsável (ID)"],["status","Situação"],["criadoEm","Data"]],
 };
 cols.arquivados=[["nome","Animal"],["especie","Espécie"],["localizacao","Localização"],["adotadoEm","Data da adoção"],["arquivadoEm","Data de arquivamento"]];
