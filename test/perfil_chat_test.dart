@@ -55,8 +55,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Denunciar participante'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Motivo de teste');
-    await tester.tap(find.text('Enviar denúncia'));
+    final campo = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    expect(campo, findsOneWidget);
+    await tester.enterText(campo, 'Motivo de teste');
+    await tester.pumpAndSettle();
+    final enviar = find.widgetWithText(FilledButton, 'Enviar denúncia');
+    expect(tester.widget<FilledButton>(enviar).onPressed, isNotNull);
+    await tester.ensureVisible(enviar);
+    await tester.tap(enviar);
     await tester.pumpAndSettle();
     expect(api.denuncia, {'motivo': 'Motivo de teste'});
     expect(find.text('Denúncia encaminhada para análise.'), findsOneWidget);

@@ -257,6 +257,7 @@ class _MotivoDenunciaDialogState extends State<_MotivoDenunciaDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Denunciar participante'),
+    scrollable: true,
     content: Column(mainAxisSize: MainAxisSize.min, children: [
       const Text('Informe o ocorrido. As mensagens privadas não serão anexadas automaticamente.'),
       TextField(controller: _motivo, maxLines: 3, maxLength: 500,
