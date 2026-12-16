@@ -7,8 +7,9 @@ import 'package:flutter/material.dart';
 class SearchPageView extends StatefulWidget {
   final String? categoriaInicial;
   final bool mostrarNavegacao;
+  final bool ativa;
   final PesquisaAnimalRepository? repositorio;
-  const SearchPageView({super.key, this.categoriaInicial, this.mostrarNavegacao = true, this.repositorio});
+  const SearchPageView({super.key, this.categoriaInicial, this.mostrarNavegacao = false, this.ativa = true, this.repositorio});
   @override
   State<SearchPageView> createState() => _SearchPageViewState();
 }
@@ -20,17 +21,27 @@ class _SearchPageViewState extends State<SearchPageView> {
   final _idade = TextEditingController();
   final _regiao = TextEditingController();
   String _categoria = '';
+  bool _iniciada = false;
 
   @override
   void initState() {
     super.initState();
     _categoria = PetConstantes.especies.contains(widget.categoriaInicial) ? widget.categoriaInicial! : '';
-    _pesquisar();
+    if (widget.ativa) _pesquisar();
   }
 
-  Future<void> _pesquisar() => _controller.pesquisar(FiltroPesquisaAnimal(
+  @override
+  void didUpdateWidget(SearchPageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ativa && !_iniciada) _pesquisar();
+  }
+
+  Future<void> _pesquisar() async {
+    _iniciada = true;
+    await _controller.pesquisar(FiltroPesquisaAnimal(
     termo: _termo.text, categoria: _categoria, raca: _raca.text, idade: _idade.text, regiao: _regiao.text,
-  ));
+    ));
+  }
 
   @override
   void dispose() {
@@ -95,7 +106,7 @@ class _SearchPageViewState extends State<SearchPageView> {
       if (_controller.exibindoCache)
         const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Resultados provisórios da última consulta. Aguarde a confirmação da disponibilidade.')),
       if (_controller.carregando && _controller.animais.isNotEmpty) const LinearProgressIndicator(),
-      Expanded(child: _controller.animais.isEmpty ? Center(child: _controller.carregando
+      Expanded(child: _controller.animais.isEmpty ? Center(child: !_iniciada || _controller.carregando
         ? const Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 12), Text('Pesquisando...')])
         : Text(_controller.temMais ? 'Nenhum resultado neste lote. Continue a pesquisa.' : 'Nenhum animal disponível encontrado.'))
         : RefreshIndicator(onRefresh: _pesquisar, child: GridView.builder(
@@ -104,7 +115,7 @@ class _SearchPageViewState extends State<SearchPageView> {
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:0.68),
         itemCount:_controller.animais.length,itemBuilder:(context,i)=>PetCardWidget(pet:_controller.animais[i], permitirDetalhes: !_controller.exibindoCache),
       ))),
-      if (_controller.temMais && !_controller.carregando)
+      if (_iniciada && _controller.temMais && !_controller.carregando)
         OutlinedButton(onPressed:_controller.carregarMais,child:Text(_controller.erro != null ? 'Tentar novamente' : 'Pesquisar mais anúncios')),
     ]),
   )));

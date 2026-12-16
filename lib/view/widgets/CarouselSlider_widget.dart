@@ -25,6 +25,10 @@ class _CarouselSliderWidgetState extends State<CarouselSliderWidget> {
       return const SizedBox.shrink();
     }
 
+    if (widget.items.length == 1) {
+      return SizedBox(width: double.infinity, height: widget.altura, child: widget.items.single);
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
