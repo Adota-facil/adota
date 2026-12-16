@@ -12,7 +12,7 @@ CAMPOS_ADMIN = {
     "usuarios": ("nome", "tipo", "tipoAnunciante", "cidade", "estado", "bloqueado"),
     "animais": ("nome", "especie", "adotado", "adotadoEm", "localizacao"),
     "arquivados": ("nome", "especie", "adotado", "adotadoEm", "arquivadoEm", "localizacao"),
-    "denuncias": ("animalId", "motivo", "status", "criadoEm"),
+    "denuncias": ("animalId", "tipo", "usuarioDenunciadoId", "perfilDenunciado", "motivo", "status", "criadoEm"),
     "auditoria": ("acao", "alvoId", "motivo", "adminId", "criadoEm", "status"),
 }
 TIPOS_ANUNCIANTE = ("anunciante", "ambos")

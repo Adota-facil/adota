@@ -7,6 +7,7 @@ import 'package:adota_facil/view/widgets/appBar_Widget.dart';
 import 'package:adota_facil/view/widgets/card_anunciante_widget.dart';
 import 'package:adota_facil/view/widgets/pet_image_widget.dart';
 import 'package:adota_facil/view/widgets/denuncia_dialog.dart';
+import 'package:adota_facil/view/widgets/avaliacoes_anunciante_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:adota_facil/view/pages/login_view.dart';
@@ -322,6 +323,9 @@ class PerfilPetView extends StatelessWidget {
                   );
                 },
               ),
+              if (pet.anuncianteId.isNotEmpty)
+                Consumer<PerfilPetController>(builder: (_, controller, _) => AvaliacoesAnuncianteWidget(
+                  key: ValueKey('${pet.anuncianteId}-${controller.quantidadeAvaliacoes}'), anuncianteId: pet.anuncianteId)),
               if (!eDonoDoPet && usuarioAtualId != null)
                 TextButton.icon(
                   icon: const Icon(Icons.flag_outlined),
