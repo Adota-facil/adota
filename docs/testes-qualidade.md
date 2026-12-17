@@ -43,3 +43,15 @@ Nunca aponte um teste de carga para a API Render publicada. O limite de usuário
 
 ### CI
 O workflow `.github/workflows/testes-qualidade.yml` tem jobs separados para os três tipos de teste. Funcionalidade reaproveita a suíte Python e os testes unitários do portal e do painel; estrutura valida as rotas e dependências; carga gera o artefato `relatorio-carga-adota`. O job mobile reaproveita os testes Flutter e a análise estática. Na execução manual (Run workflow), marque emulador para também executar os testes de integração e carga contra Firebase Emulator local no runner. As regras Firebase continuam no workflow anterior.
+
+## Ampliação dos testes
+
+Os arquivos complementares são executados dentro de `api_python`, no mesmo ambiente virtual e **sem serviços de produção**:
+
+- Funcionalidade: `python -m pytest -v --ignore=tests/test_carga.py --ignore=tests/test_carga_ampliada.py --ignore=tests/test_estrutural.py --ignore=tests/test_estrutural_ampliado.py --ignore=tests/test_documentacao.py`
+- Estrutural: `python -m pytest -v tests/test_estrutural.py tests/test_documentacao.py tests/test_estrutural_ampliado.py`
+- Carga: `python -m pytest -v -s tests/test_carga.py tests/test_carga_ampliada.py`
+
+Os testes ampliados verificam todas as rotas privadas sem token, as rotas administrativas com usuário comum, limites de filtros do catálogo e sessão inválida. A validação estrutural compara cada operação documentada com as dependências de segurança da implementação e os contratos de erro. A carga mista alterna sete cenários com resposta HTTP 200 e três rejeições esperadas (400, 401, 403), em sete perfis de carga (incluindo as duas fases originais), totalizando 5.150 requisições e até 100 simultâneas. Cada lote exige zero respostas inesperadas e P95 de até 2.000 ms. A repetição em três lotes curtos não é um teste de resistência prolongado nem comprova capacidade da hospedagem. O teste opcional de carga no Firebase Emulator permanece separado.
+
+Os testes de integração exigem o Firebase Emulator local e não devem usar serviços reais.
