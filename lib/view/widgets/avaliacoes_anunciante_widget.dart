@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 class AvaliacoesAnuncianteWidget extends StatefulWidget {
   final String anuncianteId;
   final AdotaApiService api;
-  const AvaliacoesAnuncianteWidget({super.key, required this.anuncianteId, this.api = const AdotaApiService()});
+  final bool inicialmenteAberto;
+  const AvaliacoesAnuncianteWidget({super.key, required this.anuncianteId, this.api = const AdotaApiService(), this.inicialmenteAberto = false});
   @override
   State<AvaliacoesAnuncianteWidget> createState() => _AvaliacoesAnuncianteWidgetState();
 }
@@ -14,6 +15,13 @@ class _AvaliacoesAnuncianteWidgetState extends State<AvaliacoesAnuncianteWidget>
   String? _cursor;
   bool _carregando = false, _aberto = false, _inicializado = false, _erro = false;
   final _cursores = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _aberto = widget.inicialmenteAberto;
+    if (_aberto) _carregar(reiniciar: true);
+  }
 
   Future<void> _carregar({bool reiniciar = false}) async {
     if (_carregando) return;
@@ -44,7 +52,7 @@ class _AvaliacoesAnuncianteWidgetState extends State<AvaliacoesAnuncianteWidget>
     initiallyExpanded: _aberto,
     onExpansionChanged: (valor) {
       _aberto = valor;
-      if (valor && !_inicializado) _carregar();
+      if (valor) _carregar(reiniciar: true);
     },
     children: [
       for (final item in _itens)

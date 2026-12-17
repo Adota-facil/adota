@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  for (final largura in [320.0, 393.0, 430.0]) {
+  for (final largura in [280.0, 320.0, 393.0, 430.0]) {
     for (final escala in [1.0, 1.5, 2.0]) {
       for (final inset in [0.0, 24.0, 48.0]) {
         testWidgets(

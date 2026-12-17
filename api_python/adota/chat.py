@@ -106,7 +106,7 @@ class Chat:
 
         return executar(db.transaction())
 
-    def enviar(self, uid, conversa, mensagem, texto):
+    def enviar(self, uid, conversa, mensagem, texto, apos_envio=None):
         db = self.db
         ref = db.collection(COLECAO).document(validar_id(conversa))
         msg = ref.collection(MENSAGENS).document(validar_id(mensagem))
@@ -123,7 +123,7 @@ class Chat:
             if anterior is not None:
                 if anterior.get("autorId") != uid or decifrar(anterior, conversa, mensagem) != texto.strip():
                     raise ErroAdota(409, "Identificador de mensagem já utilizado.")
-                return {"status": "ok"}
+                return None
             campo = "ultimoEnvioTutor" if uid == dados["tutorId"] else "ultimoEnvioAdotante"
             anterior_envio = dados.get(campo)
             if isinstance(anterior_envio, datetime) and (datetime.now(timezone.utc) - anterior_envio).total_seconds() < 0.75:
@@ -131,9 +131,12 @@ class Chat:
             t.create(msg, {**cifrado, "autorId": uid, "criadoEm": firestore.SERVER_TIMESTAMP})
             t.update(ref, {"atualizadoEm": firestore.SERVER_TIMESTAMP,
                            campo: firestore.SERVER_TIMESTAMP, "revisarApos": revisar_apos()})
-            return {"status": "ok"}
+            return next((p for p in dados["participantes"] if p != uid), None)
 
-        return executar(db.transaction())
+        destinatario = executar(db.transaction())
+        if destinatario and apos_envio:
+            apos_envio(destinatario)
+        return {"status": "ok"}
 
     def denunciar(self, uid, conversa, motivo):
         motivo = motivo.strip()

@@ -1,5 +1,5 @@
 """Testes de contrato HTTP e autorização, com dados e serviços sintéticos."""
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -97,7 +97,7 @@ def test_chat_encaminha_apenas_uid_do_token_e_valida_mensagem(ambiente, monkeypa
     r = cliente.post("/conversas/conversa/mensagens", headers=TOKEN,
                      json={"id": "a" * 32, "texto": "Olá"})
     assert r.status_code == 200
-    chat.enviar.assert_called_once_with("tutor-teste", "conversa", "a" * 32, "Olá")
+    chat.enviar.assert_called_once_with("tutor-teste", "conversa", "a" * 32, "Olá", apos_envio=ANY)
     factory.assert_called_with(repo.db)
 
 

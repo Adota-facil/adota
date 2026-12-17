@@ -75,6 +75,8 @@ void main() {
       pet: pet, nome: 'Tutor', quantidadeAvaliacoes: 1, mediaAvaliacao: 5, api: api,
     )));
     await tester.pumpAndSettle();
+    expect(find.text('Ótimo atendimento'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Lua'), 100, scrollable: find.byType(Scrollable).first);
     expect(find.text('Lua'), findsOneWidget);
     expect(find.text('Já adotado'), findsNothing);
     expect(find.text('Outro tutor'), findsNothing);

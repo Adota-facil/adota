@@ -35,7 +35,12 @@ ROTAS = {
     ("get", "/anunciantes/{uid}/avaliacoes"): ("Animais", "Consultar avaliações do anunciante", "Público. Lista paginada de notas e comentários, sem identidade dos avaliadores.", PAGINA),
     ("post", "/conversas/{conversa}/denunciar"): ("Chat", "Denunciar outro participante", "Apenas participante ativo. O servidor determina o alvo; uma denúncia por autor e conversa. Não inclui mensagens nem concede acesso ao chat ao administrador.", OK),
     ("get", "/dashboard/resumo"): ("Dashboard", "Consultar indicadores", "Exige admin=true. Filtros de datas, espécie e localização. Totais de usuários e solicitações são globais; transições não são filtradas por localização. Indicadores de animais usam a data de cadastro.", {"totalAnimais": 12, "adotados": 4, "disponiveis": 8, "taxaAdocao": 33.3}),
-    ("get", "/admin/{grupo}"): ("Administração", "Listar registros administrativos", "Exige admin=true. Grupos: usuarios, animais, arquivados, denuncias, auditoria. Paginação por cursor. Usuários incluem tipoAnunciante e status administrativo, sem dados privados de contato. Arquivados são consultados separadamente.", PAGINA),
+    ("put", "/dispositivos/push"): ("Chat", "Registrar dispositivo", "Exige conta ativa. Vincula token FCM à instalação autenticada.", OK),
+    ("post", "/dispositivos/push/remover"): ("Chat", "Desvincular dispositivo", "Exige autenticação. Remove somente o vínculo da própria conta.", OK),
+    ("get", "/carrosseis"): ("Animais", "Listar banners da tela inicial", "Público. Retorna as imagens cadastradas para os dois carrosséis.", {"principal": [], "secundario": []}),
+    ("post", "/admin/carrosseis/{grupo}"): ("Administração", "Adicionar banner", "Exige administrador. Imagem binária de até 5 MB; máximo de oito por carrossel.", {"id": "0123456789abcdef0123456789abcdef", "url": "https://example.invalid/banner.jpg"}),
+    ("delete", "/admin/carrosseis/{grupo}/{id_foto}"): ("Administração", "Retirar banner", "Exige administrador. Remove a imagem da exibição, preservando o arquivo original.", OK),
+    ("get", "/admin/{grupo}") : ("Administração", "Listar registros administrativos", "Exige admin=true. Grupos: usuarios, animais, arquivados, denuncias, auditoria. Paginação por cursor. Usuários incluem tipoAnunciante e status administrativo, sem dados privados de contato. Arquivados são consultados separadamente.", PAGINA),
     ("post", "/admin/usuarios/{uid}/{acao}"): ("Administração", "Bloquear ou desbloquear usuário", "Exige administrador e justificativa. Não permite auto-bloqueio ou moderação de outro administrador.", OK),
     ("post", "/admin/animais/{id_animal}/arquivar"): ("Administração", "Arquivar anúncio por moderação", "Exige administrador e justificativa. Operação com efeito real e auditoria.", OK),
     ("post", "/admin/denuncias/{id_denuncia}/resolver"): ("Administração", "Resolver denúncia", "Exige administrador e justificativa.", OK),
@@ -112,7 +117,7 @@ def configurar_documentacao(app):
                 codigos.add("404")
             if metodo != "get":
                 codigos.add("409")
-            if caminho in ("/fotos", "/admin/animais/fotos"):
+            if caminho in ("/fotos", "/admin/animais/fotos", "/admin/carrosseis/{grupo}"):
                 codigos.update(("413", "415", "502"))
                 operacao["requestBody"] = {"required": True, "content": {
                     "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}

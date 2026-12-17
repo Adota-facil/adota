@@ -141,6 +141,7 @@ class _BasePageViewState extends State<BasePageView> {
 
   @override
   Widget build(BuildContext context) {
+    final mostrarNav = _mostrarNav && MediaQuery.viewInsetsOf(context).bottom == 0;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         systemNavigationBarColor: Colors.white,
@@ -184,16 +185,14 @@ class _BasePageViewState extends State<BasePageView> {
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: IgnorePointer(
-          ignoring: !_mostrarNav,
+      bottomNavigationBar: IgnorePointer(
+          ignoring: !mostrarNav,
           child: ExcludeSemantics(
-            excluding: !_mostrarNav,
+            excluding: !mostrarNav,
             child: ClipRect(
               child: AnimatedAlign(
                 alignment: Alignment.topCenter,
-                heightFactor: _mostrarNav ? 1 : 0,
+                heightFactor: mostrarNav ? 1 : 0,
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeOutCubic,
                 child: CustomBottomNav(currentIndex: _currentIndex, onTap: _onBottomNavTap),
@@ -201,7 +200,6 @@ class _BasePageViewState extends State<BasePageView> {
             ),
           ),
         ),
-      ),
       ),
     );
   }

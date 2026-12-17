@@ -13,7 +13,7 @@ from adota.schemas import Adocao, AnimalDados, AnimalNovo, EnviarMensagem, Motiv
 
 PUBLICAS = {
     ("GET", "/health"), ("GET", "/animais"), ("GET", "/animais/{id_animal}"),
-    ("GET", "/anunciantes/{uid}/avaliacoes"), ("GET", "/midias/{id_foto}"),
+    ("GET", "/anunciantes/{uid}/avaliacoes"), ("GET", "/carrosseis"), ("GET", "/midias/{id_foto}"),
 }
 
 
@@ -45,7 +45,7 @@ def test_todas_as_rotas_privadas_incluem_dependencia_de_identidade_e_admin():
             assert token not in deps, chave
         else:
             assert token in deps, chave
-            if rota.path == "/contas/excluir":
+            if rota.path in ("/contas/excluir", "/dispositivos/push/remover"):
                 assert usuario not in deps, chave
             else:
                 assert usuario in deps, chave

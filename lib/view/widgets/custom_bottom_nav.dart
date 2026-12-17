@@ -12,6 +12,7 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compacto = MediaQuery.sizeOf(context).width < 340;
     return Material(
       color: const Color(0xFFF9A86B),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
@@ -24,11 +25,11 @@ class CustomBottomNav extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildNavItem(Icons.home, 'Início', 0)),
-              Expanded(child: _buildNavItem(Icons.pets, 'Pets', 1)),
-              Expanded(child: _buildNavItem(Icons.add, 'Anunciar', 2)),
-              Expanded(child: _buildNavItem(Icons.person_outline, 'Perfil', 3)),
-              Expanded(child: _buildNavItem(Icons.settings, 'Config.', 4)),
+              Expanded(child: _buildNavItem(Icons.home, 'Início', 0, compacto)),
+              Expanded(child: _buildNavItem(Icons.pets, 'Pets', 1, compacto)),
+              Expanded(child: _buildNavItem(Icons.add, 'Anunciar', 2, compacto)),
+              Expanded(child: _buildNavItem(Icons.person_outline, 'Perfil', 3, compacto)),
+              Expanded(child: _buildNavItem(Icons.settings, 'Config.', 4, compacto)),
             ],
           ),
         ),
@@ -36,7 +37,7 @@ class CustomBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _buildNavItem(IconData icon, String label, int index) {
+  Widget _buildNavItem(IconData icon, String label, int index, bool compacto) {
     final isSelected = currentIndex == index;
     final isCenter = index == 2;
 
@@ -52,12 +53,12 @@ class CustomBottomNav extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: 48,
+                height: compacto ? 42 : 48,
                 child: Center(
                   child: isCenter
                       ? Container(
-                          width: 46,
-                          height: 46,
+                          width: compacto ? 38 : 46,
+                          height: compacto ? 38 : 46,
                           decoration: const BoxDecoration(
                             color: Color(0xFF4285F4),
                             shape: BoxShape.circle,
@@ -75,7 +76,7 @@ class CustomBottomNav extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 12,
+                  fontSize: compacto ? 11 : 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
               ),

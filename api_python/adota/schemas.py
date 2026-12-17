@@ -61,3 +61,8 @@ class EnviarMensagem(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
     texto: Annotated[str, StringConstraints(min_length=1, max_length=2000)]
+
+
+class DispositivoPush(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_:\-]+$", min_length=20, max_length=4096)]
