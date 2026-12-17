@@ -167,6 +167,11 @@ def excluir_conta(repo, fotos, firebase, uid):
             for doc in docs:
                 lote.delete(doc.reference)
             lote.commit()
+    from .notificacoes import remover_dispositivo
+    for doc in db.collection("dispositivosPush").where(filter=FieldFilter("uid", "==", uid)).stream():
+        token_push = doc.to_dict().get("token")
+        if token_push:
+            remover_dispositivo(db, uid, token_push)
     perfil.set({"exclusaoPendente": True})
     firebase.excluir_conta(uid)
     perfil.delete()

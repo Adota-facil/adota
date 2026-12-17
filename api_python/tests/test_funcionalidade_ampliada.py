@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from adota.main import app, firebase, repositorio, midias
 from adota.schemas import ErroAdota
 
-PUBLICAS = {("GET", p) for p in ("/health", "/animais", "/animais/{id_animal}", "/anunciantes/{uid}/avaliacoes", "/midias/{id_foto}")}
+PUBLICAS = {("GET", p) for p in ("/health", "/animais", "/animais/{id_animal}", "/anunciantes/{uid}/avaliacoes", "/carrosseis", "/midias/{id_foto}")}
 ROTAS = sorted((m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in r.methods)
 PRIVADAS = [(m, p) for m,p in ROTAS if (m,p) not in PUBLICAS]
 ADM = [(m,p) for m,p in PRIVADAS if p.startswith(("/admin/", "/dashboard/"))]

@@ -14,12 +14,13 @@ from starlette.middleware.cors import CORSMiddleware
 from firebase_admin import firestore
 
 from .chat import Chat
+from .carrosseis import GrupoCarrossel, adicionar_banner, listar_carrosseis, remover_banner
 from .avaliacoes import listar_avaliacoes
 from .infra import Firebase
 from .media import LIMITE_FOTO, Fotos, verificar_cloudinary
-from .notificacoes import notificar_novo_animal
+from .notificacoes import notificar_novo_animal, notificar_nova_mensagem, registrar_dispositivo, remover_dispositivo
 from .repositorios import Repositorio
-from .schemas import AbrirConversa, EnviarMensagem, Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
+from .schemas import DispositivoPush, AbrirConversa, EnviarMensagem, Adocao, AnimalDados, AnimalNovo, ErroAdota, GrupoAdmin, Identificador, Motivo
 from .servicos import contato, definir_bloqueio, excluir_conta, indicadores
 
 logger = logging.getLogger(__name__)
@@ -195,9 +196,20 @@ def listar_mensagens(conversa: IdRota, cursor: Annotated[Identificador | None, Q
 
 
 @app.post("/conversas/{conversa}/mensagens")
-def enviar_mensagem(conversa: IdRota, dados: EnviarMensagem,
-                     pessoa=Depends(usuario), repo=Depends(repositorio)):
-    return Chat(repo.db).enviar(pessoa["uid"], conversa, dados.id, dados.texto)
+def enviar_mensagem(conversa: IdRota, dados: EnviarMensagem, tarefas: BackgroundTasks,
+                     pessoa=Depends(usuario), repo=Depends(repositorio), projeto=Depends(firebase)):
+    return Chat(repo.db).enviar(pessoa["uid"], conversa, dados.id, dados.texto,
+                                apos_envio=lambda uid: tarefas.add_task(notificar_nova_mensagem, projeto, uid))
+
+
+@app.put("/dispositivos/push")
+def cadastrar_dispositivo(dados: DispositivoPush, pessoa=Depends(usuario), repo=Depends(repositorio)):
+    return registrar_dispositivo(repo.db, pessoa["uid"], dados.token)
+
+
+@app.post("/dispositivos/push/remover")
+def descadastrar_dispositivo(dados: DispositivoPush, pessoa=Depends(token), repo=Depends(repositorio)):
+    return remover_dispositivo(repo.db, pessoa["uid"], dados.token)
 
 
 @app.get("/anunciantes/{uid}/avaliacoes")
@@ -217,6 +229,28 @@ def resumo(inicio: date | None = None, fim: date | None = None,
            localizacao: Annotated[str | None, Query(max_length=120)] = None,
            _=Depends(administrador), repo=Depends(repositorio)):
     return indicadores(*repo.dados_indicadores(), inicio, fim, especie, localizacao)
+
+
+@app.get("/carrosseis")
+def carrosseis(repo=Depends(repositorio)):
+    return listar_carrosseis(repo.db)
+
+
+@app.post("/admin/carrosseis/{grupo}")
+async def enviar_banner(grupo: GrupoCarrossel, request: Request,
+                        operador=Depends(administrador), repo=Depends(repositorio), projeto=Depends(firebase)):
+    dados = bytearray()
+    async for parte in request.stream():
+        if len(dados) + len(parte) > LIMITE_FOTO:
+            raise ErroAdota(413, "A foto deve ter até 5 MB.")
+        dados.extend(parte)
+    return await run_in_threadpool(adicionar_banner, repo.db, grupo, operador["uid"], bytes(dados), projeto.demo)
+
+
+@app.delete("/admin/carrosseis/{grupo}/{id_foto}")
+def excluir_banner(grupo: GrupoCarrossel, id_foto: IdFoto,
+                   operador=Depends(administrador), repo=Depends(repositorio)):
+    return remover_banner(repo.db, grupo, operador["uid"], id_foto)
 
 
 @app.get("/admin/{grupo}")

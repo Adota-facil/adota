@@ -1,4 +1,5 @@
 import 'package:adota_facil/controllers/home_controller.dart';
+import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:adota_facil/view/pages/curiosidades_view.dart';
 import 'package:adota_facil/view/widgets/CarouselSlider_widget.dart';
 import 'package:adota_facil/view/widgets/avatar_animais_widget.dart';
@@ -10,17 +11,58 @@ import 'package:provider/provider.dart';
 const List<String> _bannersPromocionais = ["assets/image/image 20.png"];
 const List<String> _bannersSecundarios = ["assets/image/Rectangle 30.png"];
 
-class HomePageView extends StatelessWidget {
+class HomePageView extends StatefulWidget {
+  final AdotaApiService api;
   final ValueChanged<String>? onCategoriaSelecionada;
   final VoidCallback? onAdoteAgora;
   final VoidCallback? onAnunciarPet;
 
   const HomePageView({
     super.key,
+    this.api = const AdotaApiService(),
     this.onCategoriaSelecionada,
     this.onAdoteAgora,
     this.onAnunciarPet,
   });
+
+  @override
+  State<HomePageView> createState() => _HomePageViewState();
+}
+
+class _HomePageViewState extends State<HomePageView> {
+  Map<String, List<String>> _banners = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarBanners();
+  }
+
+  Future<void> _carregarBanners() async {
+    try {
+      final dados = await widget.api.solicitar('/carrosseis', autenticado: false);
+      final banners = <String, List<String>>{};
+      for (final grupo in ['principal', 'secundario']) {
+        final itens = dados[grupo] as List;
+        banners[grupo] = itens.whereType<Map>().map((item) => item['url'])
+          .whereType<String>().where((url) {
+            final uri = Uri.tryParse(url);
+            return uri?.scheme == 'https' && uri?.host == 'res.cloudinary.com';
+          }).take(8).toList();
+      }
+      if (mounted) setState(() => _banners = banners);
+    } catch (_) {
+      // Preserve the last successful banners or bundled defaults.
+    }
+  }
+
+  List<String> _imagens(String grupo, List<String> padrao) =>
+      _banners[grupo]?.isNotEmpty == true ? _banners[grupo]! : padrao;
+
+  Widget _imagem(String caminho, Widget Function(BuildContext, Object, StackTrace?) erro) =>
+      caminho.startsWith('https://')
+        ? Image.network(caminho, fit: BoxFit.cover, width: double.infinity, errorBuilder: erro)
+        : Image.asset(caminho, fit: BoxFit.cover, width: double.infinity, errorBuilder: erro);
 
   @override
   Widget build(BuildContext context) {
@@ -29,23 +71,20 @@ class HomePageView extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: RefreshIndicator(
-        onRefresh: controller.carregarAnimais,
+        onRefresh: () async { await Future.wait([controller.carregarAnimais(), _carregarBanners()]); },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
+            Column(
               children: [
                 CarouselSliderWidget(
+                  key: ValueKey(_imagens("principal", _bannersPromocionais).join("|")),
                   altura: 280,
-                  items: _bannersPromocionais.map((caminho) {
-                    return Image.asset(
-                      caminho,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (context, error, stackTrace) {
+                  items: _imagens("principal", _bannersPromocionais).map((caminho) {
+                    return _imagem(
+                      caminho, (context, error, stackTrace) {
                         return Container(
                           color: const Color(0xFF4998E5),
                           alignment: Alignment.center,
@@ -63,32 +102,25 @@ class HomePageView extends StatelessWidget {
                     );
                   }).toList(),
                 ),
-                Positioned(
-                  bottom: -20,
-                  left: 0,
-                  right: 0,
-                  child: Padding(
+                Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(children: [
-                      Expanded(child: _AcaoInicial(titulo: 'Adote agora', icone: Icons.favorite, cor: const Color(0xFF4998E5), onPressed: onAdoteAgora)),
+                      Expanded(child: _AcaoInicial(titulo: 'Adote agora', icone: Icons.favorite, cor: const Color(0xFF4998E5), onPressed: widget.onAdoteAgora)),
                       const SizedBox(width: 8),
-                      Expanded(child: _AcaoInicial(titulo: 'Anunciar Pet', icone: Icons.pets, cor: const Color(0xFFFEAA62), onPressed: onAnunciarPet)),
+                      Expanded(child: _AcaoInicial(titulo: 'Anunciar Pet', icone: Icons.pets, cor: const Color(0xFFFEAA62), onPressed: widget.onAnunciarPet)),
                     ]),
-                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
               child: CarouselSliderWidget(
+                key: ValueKey(_imagens("secundario", _bannersSecundarios).join("|")),
                 altura: 200,
-                items: _bannersSecundarios.map((caminho) {
-                  return Image.asset(
-                    caminho,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    errorBuilder: (context, error, stackTrace) {
+                items: _imagens("secundario", _bannersSecundarios).map((caminho) {
+                  return _imagem(
+                    caminho, (context, error, stackTrace) {
                       return Container(
                         color: const Color(0xFFFEAA62),
                         alignment: Alignment.center,
@@ -120,21 +152,21 @@ class HomePageView extends StatelessWidget {
                   children: [
                     AvatarAnimais(
                       onPressed: () {
-                        onCategoriaSelecionada?.call("Cachorro");
+                        widget.onCategoriaSelecionada?.call("Cachorro");
                       },
                       iconeSvg: 'assets/image/lucide_dog.svg',
                       nome: "Cachorro",
                     ),
                     AvatarAnimais(
                       onPressed: () {
-                        onCategoriaSelecionada?.call("Gato");
+                        widget.onCategoriaSelecionada?.call("Gato");
                       },
                       iconeSvg: 'assets/image/Group.svg',
                       nome: "Gatos",
                     ),
                     AvatarAnimais(
                       onPressed: () {
-                        onCategoriaSelecionada?.call("Outros");
+                        widget.onCategoriaSelecionada?.call("Outros");
                       },
                       iconeSvg: "assets/image/material-symbols_add.svg",
                       nome: "Outros",

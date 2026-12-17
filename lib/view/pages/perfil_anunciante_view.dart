@@ -73,7 +73,7 @@ class _PerfilAnuncianteViewState extends State<PerfilAnuncianteView> {
               Text(widget.pet.localizacao, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text('★ ${widget.mediaAvaliacao.toStringAsFixed(1)} (${widget.quantidadeAvaliacoes} avaliações)'),
-            if (widget.pet.anuncianteId.isNotEmpty) AvaliacoesAnuncianteWidget(anuncianteId: widget.pet.anuncianteId, api: widget.api),
+            if (widget.pet.anuncianteId.isNotEmpty) AvaliacoesAnuncianteWidget(anuncianteId: widget.pet.anuncianteId, api: widget.api, inicialmenteAberto: true),
             const SizedBox(height: 24),
             Align(alignment: Alignment.centerLeft, child: Text('Animais disponíveis para adoção',
               style: Theme.of(context).textTheme.titleMedium)),

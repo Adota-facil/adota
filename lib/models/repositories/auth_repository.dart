@@ -1,4 +1,5 @@
 import 'package:adota_facil/services/adota_ambiente.dart';
+import 'package:adota_facil/services/chat_push_service.dart';
 import 'package:adota_facil/services/adota_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -114,7 +115,10 @@ class _FirebaseAuthOperacoes {
   Future<void> recuperarSenha({required String email}) =>
       _auth.sendPasswordResetEmail(email: email);
 
-  Future<void> logout() => _auth.signOut();
+  Future<void> logout() async {
+    await ChatPushService.instance.antesDeSair();
+    await _auth.signOut();
+  }
 
   Future<void> excluirConta({required String senha}) async {
     final usuario = _auth.currentUser;

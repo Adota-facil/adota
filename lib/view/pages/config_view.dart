@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:adota_facil/view/pages/dashboard_view.dart';
 import 'package:adota_facil/view/pages/admin_registros_view.dart';
 import 'package:adota_facil/services/push_service.dart';
+import 'package:adota_facil/services/chat_push_service.dart';
 import 'package:provider/provider.dart';
 
 class ConfigView extends StatefulWidget {
@@ -399,6 +400,8 @@ class _ConfigViewState extends State<ConfigView> {
                   value: _pushAtivo,
                   onChanged: _pushCarregando ? null : _alternarPush,
                 ),
+                if (authController.usuarioId != null)
+                  _ChatPushOpcao(key: ValueKey(authController.usuarioId), uid: authController.usuarioId!),
               ]),
             if (authController.logado)
               _construirSecao(
@@ -467,4 +470,48 @@ class _ConfigViewState extends State<ConfigView> {
       ),
     );
   }
+}
+
+class _ChatPushOpcao extends StatefulWidget {
+  final String uid;
+  const _ChatPushOpcao({super.key, required this.uid});
+
+  @override
+  State<_ChatPushOpcao> createState() => _ChatPushOpcaoState();
+}
+
+class _ChatPushOpcaoState extends State<_ChatPushOpcao> {
+  bool _ativo = false, _ocupado = true;
+
+  @override
+  void initState() {
+    super.initState();
+    ChatPushService.instance.ativo(widget.uid).then((ativo) {
+      if (mounted) setState(() { _ativo = ativo; _ocupado = false; });
+    }).catchError((Object _) {
+      if (mounted) setState(() => _ocupado = false);
+    });
+  }
+
+  Future<void> _alternar(bool valor) async {
+    setState(() => _ocupado = true);
+    try {
+      await ChatPushService.instance.configurar(widget.uid, valor);
+      if (mounted) setState(() => _ativo = valor);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e is StateError ? e.message.toString() : 'Não foi possível configurar o push do chat.'),
+      ));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    title: const Text('Novas mensagens'),
+    subtitle: const Text('Receber notificações do chat mesmo com o app fechado'),
+    value: _ativo,
+    onChanged: _ocupado ? null : _alternar,
+  );
 }

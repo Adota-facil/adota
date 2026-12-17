@@ -46,6 +46,7 @@ class PerfilPetView extends StatelessWidget {
           builder: (context, setStateModal) {
             return AlertDialog(
               title: const Text('Avaliar Protetor'),
+              scrollable: true,
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -53,8 +54,8 @@ class PerfilPetView extends StatelessWidget {
                     'O que você achou do atendimento deste anunciante?',
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
                     children: List.generate(5, (index) {
                       return IconButton(
                         icon: Icon(
@@ -80,6 +81,7 @@ class PerfilPetView extends StatelessWidget {
                       border: OutlineInputBorder(),
                     ),
                     maxLines: 3,
+                    maxLength: 500,
                   ),
                 ],
               ),
@@ -325,7 +327,7 @@ class PerfilPetView extends StatelessWidget {
               ),
               if (pet.anuncianteId.isNotEmpty)
                 Consumer<PerfilPetController>(builder: (_, controller, _) => AvaliacoesAnuncianteWidget(
-                  key: ValueKey('${pet.anuncianteId}-${controller.quantidadeAvaliacoes}'), anuncianteId: pet.anuncianteId)),
+                  key: ValueKey('${pet.anuncianteId}-${controller.quantidadeAvaliacoes}'), anuncianteId: pet.anuncianteId, inicialmenteAberto: true)),
               if (!eDonoDoPet && usuarioAtualId != null)
                 TextButton.icon(
                   icon: const Icon(Icons.flag_outlined),
