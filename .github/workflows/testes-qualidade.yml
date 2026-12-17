@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r api_python/requirements-dev.txt
-      - run: python -m pytest -q --ignore=tests/test_carga.py --ignore=tests/test_estrutural.py
+      - run: python -m pytest -q --ignore=tests/test_carga.py --ignore=tests/test_carga_ampliada.py --ignore=tests/test_estrutural.py --ignore=tests/test_estrutural_ampliado.py --ignore=tests/test_documentacao.py
         working-directory: api_python
       - uses: actions/setup-node@v4
         with:
@@ -40,7 +40,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r api_python/requirements-dev.txt
-      - run: python -m pytest -q tests/test_estrutural.py tests/test_documentacao.py
+      - run: python -m pytest -q tests/test_estrutural.py tests/test_documentacao.py tests/test_estrutural_ampliado.py
         working-directory: api_python
   carga:
     runs-on: ubuntu-latest
@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r api_python/requirements-dev.txt
-      - run: python -m pytest -q -s tests/test_carga.py
+      - run: python -m pytest -q -s tests/test_carga.py tests/test_carga_ampliada.py
         working-directory: api_python
         env:
           ADOTA_RELATORIO_CARGA: ../artefatos/carga.json
