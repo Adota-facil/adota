@@ -185,7 +185,9 @@ class _BasePageViewState extends State<BasePageView> {
           ),
         ),
       ),
-      bottomNavigationBar: IgnorePointer(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: IgnorePointer(
           ignoring: !mostrarNav,
           child: ExcludeSemantics(
             excluding: !mostrarNav,
@@ -200,6 +202,7 @@ class _BasePageViewState extends State<BasePageView> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
